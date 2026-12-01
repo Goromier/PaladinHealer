@@ -1,5 +1,9 @@
 # Paladin Healer (Heil-Helfer) – Changelog
 
+## 1.4.3
+- **Behoben:** Gift, Krankheit und Magie wurden nicht erkannt, wenn WoW Forever die Debuff-Art auf Deutsch meldet (z. B. *Giftspucke*). Die Art wird jetzt auf Deutsch und Englisch erkannt.
+- **Behoben:** Die Ersatz-Abfrage „Was kann ich bannen?“ übersieht deutsche Debuff-Arten nicht mehr.
+
 ## 1.4.2
 - **Neu: Discord-Server.** `/hh discord` zeigt den Link zu unserem Discord (Hilfe, Bugs & Ideen) zum Kopieren an – funktioniert auch auf anderen Klassen.
 - Discord-Knopf im Menü (`/hh`) und auf der Seite unter Esc → Optionen → AddOns.
