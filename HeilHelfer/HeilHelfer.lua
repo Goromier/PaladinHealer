@@ -8,7 +8,7 @@
 local ADDON, ns = ...
 local HH = CreateFrame("Frame", "HeilHelferCore")
 
-local VERSION = "1.4.2"
+local VERSION = "1.4.3"
 local DISCORD = "https://discord.gg/uEaAeNwx8R"
 
 ------------------------------------------------------------
