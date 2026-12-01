@@ -279,6 +279,19 @@ local TYPE_WORDS = {
   Poison = "Poison", Disease = "Disease", Magic = "Magic", Curse = "Curse",
 }
 
+-- FIX 1.4.3: WoW Forever liefert die Debuff-Art teils uebersetzt
+-- ("Gift" statt "Poison"). Vorher wurde "Gift" dann als unbekannt
+-- verworfen und Giftspucke & Co. nie angezeigt.
+local function NormType(t)
+  if type(t) ~= "string" or t == "" then return nil end
+  if TYPE_WORDS[t] then return TYPE_WORDS[t] end
+  local low = t:lower()
+  for w, v in pairs(TYPE_WORDS) do
+    if low == w:lower() then return v end
+  end
+  return nil
+end
+
 local scanTip
 local function TooltipLines(unit, index, filter)
   local out = {}
@@ -331,8 +344,7 @@ end
 
 -- Liefert: Art ("Poison"/"Disease"/"Magic"/nil), bewegungseinschraenkend?, Name
 local function Classify(unit, i, a, filter)
-  local t = plain(a.dispelName)
-  if type(t) ~= "string" or t == "" then t = nil end
+  local t = NormType(plain(a.dispelName))
   local n = plain(a.name)
   if type(n) ~= "string" then n = nil end
   local id = plain(a.spellId)
@@ -425,11 +437,17 @@ local function ScanUnit(unit)
     for i = 1, 40 do
       local a = GetAura(unit, i, "HARMFUL|RAID")
       if not a then break end
-      local t = plain(a.dispelName)
-      if type(t) ~= "string" or t == "" or DispAllowed(t) then
+      -- Das Spiel liefert hier nur, was du bannen kannst. Unbekannte Art
+      -- trotzdem anzeigen; abgeschaltete Arten (Menue) auslassen.
+      local t = NormType(plain(a.dispelName))
+      if not t then
+        local tt = Classify(unit, i, a, "HARMFUL|RAID")
+        t = tt
+      end
+      if not t or DispAllowed(t) then
         st.dispCount = (st.dispCount or 0) + 1
         if not st.disp then
-          st.disp = { aura = a, kind = (type(t) == "string" and t ~= "") and t or "?", index = i, filter = "HARMFUL|RAID" }
+          st.disp = { aura = a, kind = t or "?", index = i, filter = "HARMFUL|RAID" }
         end
       end
     end
