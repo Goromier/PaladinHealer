@@ -1,5 +1,8 @@
 # Paladin Healer (Heil-Helfer) – Changelog
 
+## 1.4.5
+- **Neu: Fenster „Was ist neu“.** Erscheint nach einem Update beim Einloggen und zeigt die Neuerungen. „Schließen“ blendet es bis zum nächsten Login aus, „Nicht mehr anzeigen“ bis zum nächsten Update. Jederzeit wieder öffnen mit `/hh neu` (englisch `/hh new`).
+
 ## 1.4.4
 - **Neu: Mehr Zauber für die Maus-Belegung:** Erlösung, alle Segen (Macht, Weisheit, Könige, Rettung, Licht, Refugium) und ihre großen Segen, dazu „Assistieren“ und „Spieler-Menü öffnen“. Mit dem Mausrad blättert man schneller durch die Liste.
 - **Neu: Klick auf Tote wirkt Erlösung.** Ist ein Spieler tot, belebt derselbe Klick ihn wieder, ohne ihn vorher anzuwählen (auch in den Raid-Kacheln). Abschaltbar im Menü unter „Wiederbeleben“.
