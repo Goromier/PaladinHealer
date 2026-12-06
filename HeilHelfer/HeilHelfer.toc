@@ -3,7 +3,7 @@
 ## Notes: Party and raid heal frames for Paladins: health and mana bars, click-to-heal with free mouse bindings, low health warning, aggro and range display, movable raid groups with a tank group – plus Purify/Cleanse and Blessing of Freedom icons. Command: /hh
 ## Notes-deDE: Gruppen- und Schlachtzugsanzeige für Paladine: Lebens- und Manabalken, Heilen per Mausklick, Warnung bei wenig Leben, Aggro und Reichweite, einzeln verschiebbare Raid-Gruppen mit Tank-Gruppe – dazu Läutern- und Freiheit-Symbole. Befehl: /hh
 ## Author: Goromier
-## Version: 1.4.4
+## Version: 1.4.5
 ## X-Curse-Project-ID: 1836626
 ## SavedVariablesPerCharacter: HeilHelferDB
 
