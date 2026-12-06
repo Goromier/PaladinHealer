@@ -226,14 +226,24 @@ local function BindTile(b)
   if not b.secure then return end
   for _, s in ipairs(A.SLOTS) do
     local a = A.ACTION_BY_KEY[db().bind[s.key]] or A.ACTION_BY_KEY.none
-    local tk, sk = s.mod .. "type" .. s.btn, s.mod .. "spell" .. s.btn
+    local tk, sk, mk = s.mod .. "type" .. s.btn, s.mod .. "spell" .. s.btn, s.mod .. "macrotext" .. s.btn
+    b:SetAttribute(sk, nil)
+    b:SetAttribute(mk, nil)
     if a.key == "none" then
       b:SetAttribute(tk, nil)
-    elseif a.key == "target" then
-      b:SetAttribute(tk, "target")
+    elseif a.key == "target" or a.key == "assist" or a.key == "menu" then
+      b:SetAttribute(tk, (a.key == "menu") and "togglemenu" or a.key)
     else
-      b:SetAttribute(tk, "spell")
-      b:SetAttribute(sk, A.ActionName(a))
+      -- NEU 1.4.4: mit "Klick auf Tote wirkt Erlösung" ein Makro ueber die
+      -- Maus-Einheit (die Kachel unter dem Mauszeiger), sonst direkt der Zauber
+      local ty, mt = A.ClickAction(a, "mouseover")
+      if mt and mt:find(",dead]", 1, true) then
+        b:SetAttribute(tk, "macro")
+        b:SetAttribute(mk, mt)
+      else
+        b:SetAttribute(tk, "spell")
+        b:SetAttribute(sk, A.ActionName(a))
+      end
     end
   end
   local LH = ns.LH
