@@ -5,13 +5,20 @@
 local ADDON, ns = ...
 local IS_DE = (GetLocale and GetLocale() == "deDE")
 
-local T = IS_DE and {
+local T_DE = {
   Poison = "Gift", Disease = "Krankheit", Magic = "Magie", UNKNOWN = "bannbar", Move = "verlangsamt",
   TIP_L = "Linksklick: %s", TIP_R = "Rechtsklick: %s", NOT_LEARNED = "Noch nicht gelernt",
-} or {
+}
+local T_EN = {
   Poison = "Poison", Disease = "Disease", Magic = "Magic", UNKNOWN = "dispellable", Move = "slowed",
   TIP_L = "Left-click: %s", TIP_R = "Right-click: %s", NOT_LEARNED = "Not learned yet",
 }
+local T = {}
+for k, v in pairs(IS_DE and T_DE or T_EN) do T[k] = v end
+local FORCED = false
+-- Anzeigenamen der Zauber, wenn die Sprache vom Spiel-Client abweicht
+local SPELL_SHOW = { de = { purify = "Läutern", cleanse = "Reinigung des Glaubens", freedom = "Segen der Freiheit" },
+                     en = { purify = "Purify", cleanse = "Cleanse", freedom = "Blessing of Freedom" } }
 
 local ICON = 36
 
@@ -510,6 +517,15 @@ local function MakeIcon(parent, name, fallbackTex)
   return b
 end
 
+local function Show(name)
+  if not FORCED or not name then return name end
+  local tbl = SPELL_SHOW[IS_DE and "de" or "en"]
+  for key, loc in pairs(SPELL) do
+    if loc == name and tbl[key] then return tbl[key] end
+  end
+  return name
+end
+
 ShowTip = function(b)
   if not HeilHelferDB.tooltip then return end
   GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
@@ -525,16 +541,16 @@ ShowTip = function(b)
   if not shown then
     local title
     if b.kind == "disp" then title = cache.disp or SPELL.purify else title = SPELL.freedom end
-    GameTooltip:SetText(title or "?")
+    GameTooltip:SetText(Show(title) or "?")
     if (b.kind == "disp" and not cache.disp) or (b.kind == "move" and not cache.freedom) then
       GameTooltip:AddLine(T.NOT_LEARNED, 1, 0.3, 0.3)
     end
   end
   if b.kind == "disp" then
-    if cache.disp then GameTooltip:AddLine(T.TIP_L:format(cache.disp), 0.6, 0.8, 1) end
-    if cache.freedom then GameTooltip:AddLine(T.TIP_R:format(SPELL.freedom), 0.6, 0.8, 1) end
+    if cache.disp then GameTooltip:AddLine(T.TIP_L:format(Show(cache.disp)), 0.6, 0.8, 1) end
+    if cache.freedom then GameTooltip:AddLine(T.TIP_R:format(Show(SPELL.freedom)), 0.6, 0.8, 1) end
   elseif cache.freedom then
-    GameTooltip:AddLine(T.TIP_L:format(SPELL.freedom), 0.6, 0.8, 1)
+    GameTooltip:AddLine(T.TIP_L:format(Show(SPELL.freedom)), 0.6, 0.8, 1)
   end
   GameTooltip:Show()
 end
@@ -671,7 +687,14 @@ end
 ------------------------------------------------------------
 -- Schnittstelle fuer HeilHelfer.lua
 ------------------------------------------------------------
-ns.LH = {
+-- NEU 1.4.4: Sprache vom Hauptmodul uebernehmen
+local function SetLanguage(de, forced)
+  IS_DE, FORCED = de, forced
+  for k in pairs(T) do T[k] = nil end
+  for k, v in pairs(de and T_DE or T_EN) do T[k] = v end
+end
+
+ns.LH = { SetLanguage = SetLanguage,
   T = T, TEX = TEX, SPELL = SPELL, cache = cache,
   ResolveSpells = ResolveSpells, BuildMoveList = BuildMoveList, RefreshCache = RefreshCache,
   ScanUnit = ScanUnit, MakeIcon = MakeIcon, DrawIcon = DrawIcon,
