@@ -1,5 +1,13 @@
 # Paladin Healer (Heil-Helfer) – Changelog
 
+## 1.4.4
+- **Neu: Mehr Zauber für die Maus-Belegung:** Erlösung, alle Segen (Macht, Weisheit, Könige, Rettung, Licht, Refugium) und ihre großen Segen, dazu „Assistieren“ und „Spieler-Menü öffnen“. Mit dem Mausrad blättert man schneller durch die Liste.
+- **Neu: Klick auf Tote wirkt Erlösung.** Ist ein Spieler tot, belebt derselbe Klick ihn wieder, ohne ihn vorher anzuwählen (auch in den Raid-Kacheln). Abschaltbar im Menü unter „Wiederbeleben“.
+- **Neu: Sprache wählbar** (Automatisch / Deutsch / English) im Menü oder mit `/hh lang en`. Damit lässt sich das Addon auch im deutschen Client komplett auf Englisch nutzen.
+- Englischer Name im Addon jetzt einheitlich „Paladin Healer“.
+- **Behoben:** Nach einem Raid-Test aus dem Menü kam man nicht zur normalen Gruppenanzeige zurück. Der Knopf „Testmodus aus“ beendet jetzt auch den Raid-Test.
+- **Neu: Knopf „Nächsten Toten wiederbeleben“.** Erscheint außerhalb des Kampfes, sobald jemand aus Gruppe oder Schlachtzug tot ist, und zielt automatisch auf den nächsten Toten in Reichweite. Verschiebbar, eigene Taste unter Tastaturbelegung → Heil-Helfer.
+
 ## 1.4.3
 - **Behoben:** Gift, Krankheit und Magie wurden nicht erkannt, wenn WoW Forever die Debuff-Art auf Deutsch meldet (z. B. *Giftspucke*). Die Art wird jetzt auf Deutsch und Englisch erkannt.
 - **Behoben:** Die Ersatz-Abfrage „Was kann ich bannen?“ übersieht deutsche Debuff-Arten nicht mehr.
