@@ -8,7 +8,7 @@
 local ADDON, ns = ...
 local HH = CreateFrame("Frame", "HeilHelferCore")
 
-local VERSION = "1.4.4"
+local VERSION = "1.4.5"
 local DISCORD = "https://discord.gg/uEaAeNwx8R"
 
 -- Tastaturbelegung (Bindings.xml): naechsten Toten wiederbeleben
@@ -72,6 +72,16 @@ local T_DE = {
   DISCORD_MSG = "Hilfe, Bugs & Ideen auf Discord: ",
   DISCORD_NOTICE = "Hilfe, Bugs & Ideen auf unserem Discord: %s  (/hh discord)",
   DISCORD_POPUP = "Discord-Server |cff4fb3ffForever-Addons|r\nHilfe, Bugs & Ideen\n\nLink mit Strg+C kopieren und im Browser öffnen:",
+  WN_TITLE = "Was ist neu im Heil-Helfer?", WN_CLOSE = "Schließen", WN_NEVER = "Nicht mehr anzeigen",
+  WN_HINT = "Jederzeit wieder öffnen mit /hh neu",
+  WN_TEXT = "|cffffd100Mehr Zauber für die Maus-Belegung|r\n"
+    .. "Erlösung, alle Segen und großen Segen, Assistieren und Spieler-Menü. Mit dem Mausrad blätterst du schneller durch die Liste.\n\n"
+    .. "|cffffd100Wiederbeleben per Klick|r\n"
+    .. "Klick auf einen Toten wirkt Erlösung, ohne ihn anzuwählen. Außerhalb des Kampfes erscheint der Knopf \"Nächsten Toten wiederbeleben\" (eigene Taste unter Tastaturbelegung).\n\n"
+    .. "|cffffd100Sprache wählbar|r\n"
+    .. "Deutsch oder English im Menü (/hh) oder mit /hh lang en, unabhängig vom Spiel-Client.\n\n"
+    .. "|cffffd100Dieses Fenster|r\n"
+    .. "Erscheint nach jedem Update mit den Neuerungen.",
 }
 local T_EN = {
   DRAG = "Paladin Healer – drag here  (/hh)", DRAGWARN = "Heal warning – drag here",
@@ -124,6 +134,16 @@ local T_EN = {
   DISCORD_MSG = "Help, bugs & ideas on Discord: ",
   DISCORD_NOTICE = "Help, bugs & ideas on our Discord: %s  (/hh discord)",
   DISCORD_POPUP = "Discord server |cff4fb3ffForever-Addons|r\nHelp, bugs & ideas\n\nCopy the link with Ctrl+C and open it in your browser:",
+  WN_TITLE = "What's new in Paladin Healer?", WN_CLOSE = "Close", WN_NEVER = "Don't show again",
+  WN_HINT = "Open it again anytime with /hh new",
+  WN_TEXT = "|cffffd100More spells for your mouse bindings|r\n"
+    .. "Redemption, all Blessings and Greater Blessings, Assist and the unit menu. Use the mouse wheel to scroll through the list faster.\n\n"
+    .. "|cffffd100Click to resurrect|r\n"
+    .. "Clicking a dead player casts Redemption without targeting. Out of combat, a \"Resurrect next dead player\" button appears (own key binding under Key Bindings).\n\n"
+    .. "|cffffd100Choose your language|r\n"
+    .. "English or Deutsch in the menu (/hh) or with /hh lang de, independent of your game client.\n\n"
+    .. "|cffffd100This window|r\n"
+    .. "Shows up after every update with the latest changes.",
 }
 
 -- NEU 1.4.4: Sprache waehlbar (Auto / Deutsch / English). Wird beim Login
@@ -274,6 +294,95 @@ local function DiscordNotice()
   if not HeilHelferDB or HeilHelferDB.discordNotice == VERSION then return end
   HeilHelferDB.discordNotice = VERSION
   Print(T.DISCORD_NOTICE:format("|cff7289da" .. DISCORD .. "|r"))
+end
+
+------------------------------------------------------------
+-- NEU 1.4.5: "Was ist neu"-Fenster nach einem Update.
+-- Erscheint beim Einloggen, bis "Nicht mehr anzeigen" geklickt wird.
+-- Beim naechsten Update erscheint es wieder. /hh neu oeffnet es jederzeit.
+------------------------------------------------------------
+local whatsNew
+local function ShowWhatsNew()
+  if not whatsNew then
+    local f = CreateFrame("Frame", "HeilHelferWhatsNew", UIParent)
+    f:SetSize(460, 380)
+    f:SetPoint("CENTER", 0, 60)
+    f:SetFrameStrata("DIALOG")
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:SetClampedToScreen(true)
+    if UISpecialFrames then table.insert(UISpecialFrames, "HeilHelferWhatsNew") end
+
+    local bg = f:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(0.03, 0.03, 0.05, 0.94)
+    for _, e in ipairs({ { "TOPLEFT", "TOPRIGHT", true }, { "BOTTOMLEFT", "BOTTOMRIGHT", true },
+                         { "TOPLEFT", "BOTTOMLEFT", false }, { "TOPRIGHT", "BOTTOMRIGHT", false } }) do
+      local t = f:CreateTexture(nil, "BORDER")
+      t:SetPoint(e[1]); t:SetPoint(e[2])
+      if e[3] then t:SetHeight(1) else t:SetWidth(1) end
+      t:SetColorTexture(0.3, 0.6, 1, 0.8)
+    end
+
+    local title = CreateFrame("Frame", nil, f)
+    title:SetPoint("TOPLEFT")
+    title:SetPoint("TOPRIGHT")
+    title:SetHeight(28)
+    local ttex = title:CreateTexture(nil, "BACKGROUND")
+    ttex:SetAllPoints()
+    ttex:SetColorTexture(0.1, 0.3, 0.6, 0.95)
+    local tfs = title:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    tfs:SetPoint("LEFT", 12, 0)
+    tfs:SetText(T.WN_TITLE .. "  |cffaaaaaav" .. VERSION .. "|r")
+    title:EnableMouse(true)
+    title:RegisterForDrag("LeftButton")
+    title:SetScript("OnDragStart", function() f:StartMoving() end)
+    title:SetScript("OnDragStop", function() f:StopMovingOrSizing() end)
+
+    local x = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    x:SetPoint("TOPRIGHT", 2, 2)
+
+    local body = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    body:SetPoint("TOPLEFT", 18, -42)
+    body:SetPoint("TOPRIGHT", -18, -42)
+    body:SetJustifyH("LEFT")
+    body:SetJustifyV("TOP")
+    body:SetSpacing(2)
+    body:SetText(T.WN_TEXT)
+
+    local hint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    hint:SetPoint("BOTTOM", 0, 48)
+    hint:SetText(T.WN_HINT)
+
+    local close = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    close:SetSize(150, 24)
+    close:SetPoint("BOTTOMLEFT", 20, 16)
+    close:SetText(T.WN_CLOSE)
+    close:SetScript("OnClick", function() f:Hide() end)
+
+    local never = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    never:SetSize(190, 24)
+    never:SetPoint("BOTTOMRIGHT", -20, 16)
+    never:SetText(T.WN_NEVER)
+    never:SetScript("OnClick", function()
+      HeilHelferDB.whatsNewSeen = VERSION
+      f:Hide()
+    end)
+
+    -- Hoehe an den Text anpassen
+    local h = (body:GetStringHeight() or 260) + 42 + 80
+    f:SetHeight(math.max(260, math.min(560, h)))
+    whatsNew = f
+  end
+  whatsNew:Show()
+end
+
+local function WhatsNewOnLogin()
+  local db = HeilHelferDB
+  if not db or db.whatsNewSeen == VERSION then return end
+  if InCombatLockdown() then return end
+  local ok, err = pcall(ShowWhatsNew)
+  if not ok then Print("|cffff5555" .. tostring(err) .. "|r") end
 end
 
 local function SpellData(name)
@@ -1405,6 +1514,7 @@ local function Help()
   Print("/hh reset  – Fenster zurück an die Standardposition")
   Print("Wiederbeleben: Klick auf einen Toten wirkt Erlösung. Knopf „Wiederbeleben“ oder eigene Taste (Tastaturbelegung > Heil-Helfer) belebt den nächsten Toten.")
   Print("/hh discord  – Link zu unserem Discord-Server (Hilfe, Bugs & Ideen)")
+  Print("/hh neu  – Fenster \"Was ist neu\" anzeigen")
   Print("Klick auf eine Zeile heilt diese Person. Belegung im Menü unter „Maus-Belegung“.")
   Print("Symbole rechts: Linksklick bannt (Läutern), Rechtsklick wirkt Segen der Freiheit.")
 end
@@ -1416,6 +1526,11 @@ SlashCmdList.HEILHELFER = function(msg)
   cmd = (cmd or ""):lower()
   -- Discord-Link funktioniert fuer alle Klassen
   if cmd == "discord" then ShowDiscord() return end
+  if cmd == "neu" or cmd == "new" or cmd == "news" or cmd == "whatsnew" then
+    local ok, err = pcall(ShowWhatsNew)
+    if not ok then Print("|cffff5555" .. tostring(err) .. "|r") end
+    return
+  end
   if not bar then Print(T.ONLY_PALADIN) return end
 
   if cmd == "lang" or cmd == "sprache" or cmd == "language" then
@@ -1566,7 +1681,10 @@ HH:SetScript("OnEvent", function(self, event, ...)
   end
 
   if event == "PLAYER_LOGIN" then
+    -- Neu installiert (noch keine Einstellungen)? Dann kein "Was ist neu"-Fenster.
+    local freshInstall = (HeilHelferDB == nil)
     HeilHelferDB = HeilHelferDB or {}
+    if freshInstall then HeilHelferDB.whatsNewSeen = VERSION end
     for k, v in pairs(DEFAULTS) do
       if HeilHelferDB[k] == nil then HeilHelferDB[k] = v end
     end
@@ -1646,6 +1764,8 @@ HH:SetScript("OnEvent", function(self, event, ...)
     if HeilHelferDB.lhEnabled and isLoaded and try(isLoaded, "LaeuternHelfer") then Print(T.LH_BOTH) end
     -- Einmaliger Discord-Hinweis nach einem Update
     if C_Timer and C_Timer.After then C_Timer.After(6, DiscordNotice) else DiscordNotice() end
+    -- NEU 1.4.5: "Was ist neu" nach einem Update
+    if C_Timer and C_Timer.After then C_Timer.After(3, WhatsNewOnLogin) else WhatsNewOnLogin() end
     return
   end
 
