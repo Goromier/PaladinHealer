@@ -557,12 +557,12 @@ local function DrawTile(b, now, warns, seen)
   seen[key] = true
   local label = type(name) == "string" and name or "?"
   if low then
-    warns[#warns + 1] = { key = key .. ":heal", pct = pct,
+    warns[#warns + 1] = { key = key .. ":heal", kind = "heal", pct = pct,
       text = A.T.W_HEAL:format(label, math.floor(pct * 100 + 0.5)) .. (far and A.T.FAR or "") }
   end
   local suffix = { far = A.T.FAR, cd = A.T.CD }
-  if s1 then warns[#warns + 1] = { key = key .. ":disp", pct = 2, text = A.T.W_DISP:format(label) .. (suffix[s1] or "") } end
-  if s2 then warns[#warns + 1] = { key = key .. ":move", pct = 2, text = A.T.W_MOVE:format(label) .. (suffix[s2] or "") } end
+  if s1 then warns[#warns + 1] = { key = key .. ":disp", kind = "disp", boss = LH.IsBoss(st.disp), pct = 2, text = A.T.W_DISP:format(label) .. (suffix[s1] or "") } end
+  if s2 then warns[#warns + 1] = { key = key .. ":move", kind = "move", boss = LH.IsBoss(st.move), pct = 2, text = A.T.W_MOVE:format(label) .. (suffix[s2] or "") } end
 end
 
 function R.Draw(now, warns)
