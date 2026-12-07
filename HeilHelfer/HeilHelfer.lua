@@ -8,7 +8,7 @@
 local ADDON, ns = ...
 local HH = CreateFrame("Frame", "HeilHelferCore")
 
-local VERSION = "1.4.5"
+local VERSION = "1.4.6"
 local DISCORD = "https://discord.gg/uEaAeNwx8R"
 
 -- Tastaturbelegung (Bindings.xml): naechsten Toten wiederbeleben
@@ -42,6 +42,11 @@ local T_DE = {
   O_tooltip = "Tooltip beim Drüberfahren",
   O_warn = "Große Warnung bei wenig Leben",
   O_sound = "Warnton bei neuer Warnung",
+  O_procGlow = "Leuchtrahmen wie bei Zauber-Procs, wenn du jetzt bannen kannst",
+  O_soundByType = "Eigener Warnton je Art (Bannen, Freiheit, Heilen)",
+  EXPORT_POPUP = "Deine Liste zum Kopieren (Strg+C), z. B. für Discord #debuff-liste:",
+  IMPORT_POPUP = "Liste einfügen (Strg+V) und Enter drücken:",
+  IMPORTED = "%d Einträge übernommen.", BTN_EXPORT = "Exportieren", BTN_IMPORT = "Importieren",
   SCALE = "Größe:", WIDTH = "Breite:", THRESH = "Warnen unter:",
   TEST_ON = "Testmodus an", TEST_OFF = "Testmodus aus", RESET = "Positionen zurücksetzen",
   OPENMENU = "Heil-Helfer-Menü öffnen",
@@ -59,7 +64,7 @@ local T_DE = {
   O_useCleanse = "Reinigung des Glaubens benutzen, sobald gelernt",
   O_move = "Bewegungseinschränkungen (Segen der Freiheit)",
   O_hideEmpty = "Leere Symbole ganz ausblenden",
-  SEC_LIST = "Eigene Bewegungs-Debuffs (Name genau wie im Spiel)", ADD = "Hinzufügen", CLEAR = "Liste leeren", EMPTYLIST = "(keine eigenen Einträge)",
+  SEC_LIST = "Eigene Bewegungs-Debuffs (Name genau wie im Spiel oder Zauber-ID)", ADD = "Hinzufügen", CLEAR = "Liste leeren", EMPTYLIST = "(keine eigenen Einträge)",
   LH_BOTH = "Der Läutern-Helfer ist zusätzlich aktiv – Warnungen können doppelt erscheinen. Du kannst das Läutern-Modul im Menü abschalten oder den Läutern-Helfer deaktivieren.",
   LANG = "Sprache:", LANG_auto = "Automatisch (wie das Spiel)", LANG_de = "Deutsch", LANG_en = "English",
   LANG_RELOAD = "Sprache wird nach /reload übernommen.",
@@ -68,20 +73,31 @@ local T_DE = {
   O_resButton = "Knopf „Nächsten Toten wiederbeleben“ (außerhalb des Kampfes)",
   RES_BTN = "Wiederbeleben: %s", RES_DRAG = "Wiederbeleben – hier ziehen", RES_NONE = "Keiner tot",
   RES_TIP = "Klick wirkt Erlösung auf den nächsten toten Mitspieler.\nTaste dafür: Esc > Optionen > Tastaturbelegung > Heil-Helfer.",
+  O_auraEnabled = "Aura-Anzeige neben deinem Namen (leuchtet, wenn keine Aura aktiv ist)",
+  AURA_TITLE = "Aura", AURA_NONE = "Keine Aura aktiv", AURA_ACTIVE = "Aktiv: %s", AURA_CHOICE = "Gewählt: %s",
+  AURA_L = "Linksklick: %s wirken", AURA_R = "Rechtsklick: andere Aura wählen", AURA_SET = "Aura: %s",
+  SEC_BLESS = "Segen & Aura", O_blessEnabled = "Segen-Anzeige (leuchtet bei fehlendem oder auslaufendem Segen)",
+  BLESS_MISSING = "Fehlt", BLESS_LEFT = "Noch %s", BLESS_OTHER = "  (von einem anderen Paladin)", BLESS_UNKNOWN = "Im Kampf nicht lesbar",
+  BLESS_L = "Linksklick: %s", BLESS_SL = "Umschalt + Linksklick: %s", BLESS_R = "Rechtsklick: anderen Segen wählen",
+  BLESS_SET = "Segen für %s: %s", BLESS_AUTO = "Gemerkt wird der Segen, den du zuletzt auf diese Person gewirkt hast.",
   DISCORD_BTN = "Discord: Hilfe, Bugs & Ideen",
   DISCORD_MSG = "Hilfe, Bugs & Ideen auf Discord: ",
   DISCORD_NOTICE = "Hilfe, Bugs & Ideen auf unserem Discord: %s  (/hh discord)",
   DISCORD_POPUP = "Discord-Server |cff4fb3ffForever-Addons|r\nHilfe, Bugs & Ideen\n\nLink mit Strg+C kopieren und im Browser öffnen:",
   WN_TITLE = "Was ist neu im Heil-Helfer?", WN_CLOSE = "Schließen", WN_NEVER = "Nicht mehr anzeigen",
   WN_HINT = "Jederzeit wieder öffnen mit /hh neu",
-  WN_TEXT = "|cffffd100Mehr Zauber für die Maus-Belegung|r\n"
-    .. "Erlösung, alle Segen und großen Segen, Assistieren und Spieler-Menü. Mit dem Mausrad blätterst du schneller durch die Liste.\n\n"
-    .. "|cffffd100Wiederbeleben per Klick|r\n"
-    .. "Klick auf einen Toten wirkt Erlösung, ohne ihn anzuwählen. Außerhalb des Kampfes erscheint der Knopf \"Nächsten Toten wiederbeleben\" (eigene Taste unter Tastaturbelegung).\n\n"
-    .. "|cffffd100Sprache wählbar|r\n"
-    .. "Deutsch oder English im Menü (/hh) oder mit /hh lang en, unabhängig vom Spiel-Client.\n\n"
-    .. "|cffffd100Dieses Fenster|r\n"
-    .. "Erscheint nach jedem Update mit den Neuerungen.",
+  WN_TEXT = "|cffffd100Neu: Aura-Anzeige|r\n"
+    .. "Links in deinem Lebensbalken zeigt ein kleines Symbol deine Aura. Es leuchtet, wenn keine aktiv ist. Linksklick wirkt die gewählte Aura, Rechtsklick wählt eine andere.\n\n"
+    .. "|cffffd100Neu: Segen-Anzeige|r\n"
+    .. "Rechts neben Läutern und Freiheit zeigt ein Symbol den passenden Segen. Es leuchtet, wenn er fehlt oder bald ausläuft. Linksklick wirkt ihn, Umschalt+Linksklick den großen Segen, Rechtsklick wählt einen anderen. Gemerkt wird der Segen, den du zuletzt auf diese Person gewirkt hast.\n\n"
+    .. "|cffffd100Bessere Erkennung von Fesseln|r\n"
+    .. "Mehr Fesseln und Verlangsamungen mit eigenen Namen werden erkannt, z. B. Fest Frieren. Angriffs- und Zauberverlangsamungen (Donnerknall) bekommen kein Freiheit-Symbol mehr. Einmal erkannte Debuffs bleiben erkannt, auch wenn das Spiel sie danach geheim hält.\n\n"
+    .. "|cffffd100Mehr Übersicht|r\n"
+    .. "Boss-Debuffs stehen in der Warnung ganz oben und rot. Bannbare Symbole leuchten wie Zauber-Procs, jede Art hat ihren eigenen Warnton, und die Reichweite wird zuverlässiger erkannt. Deine Liste teilst du mit /hh liste export und /hh liste import.\n\n"
+    .. "|cffffd100Debuff wird nicht erkannt?|r\n"
+    .. "WoW Forever hält Name, ID und Art mancher Debuffs geheim. Trag ihn mit /hh liste add Name (oder Zauber-ID) selbst ein und melde ihn auf unserem Discord in #debuff-liste (/hh discord). Jeder gemeldete Debuff kommt fest ins Addon.\n\n"
+    .. "|cffffd100Hinweis|r\n"
+    .. "Flüche können Paladine nicht entfernen, deshalb werden sie nie angezeigt.",
 }
 local T_EN = {
   DRAG = "Paladin Healer – drag here  (/hh)", DRAGWARN = "Heal warning – drag here",
@@ -104,6 +120,11 @@ local T_EN = {
   O_tooltip = "Tooltip on mouseover",
   O_warn = "Big warning on low health",
   O_sound = "Sound on new warning",
+  O_procGlow = "Proc-style glow when you can dispel right now",
+  O_soundByType = "Different warning sound per type (dispel, Freedom, healing)",
+  EXPORT_POPUP = "Your list to copy (Ctrl+C), e.g. for Discord #debuff-liste:",
+  IMPORT_POPUP = "Paste a list (Ctrl+V) and press Enter:",
+  IMPORTED = "%d entries imported.", BTN_EXPORT = "Export", BTN_IMPORT = "Import",
   SCALE = "Size:", WIDTH = "Width:", THRESH = "Warn below:",
   TEST_ON = "Test mode on", TEST_OFF = "Test mode off", RESET = "Reset positions",
   OPENMENU = "Open Paladin Healer menu",
@@ -121,7 +142,7 @@ local T_EN = {
   O_useCleanse = "Use Cleanse once learned",
   O_move = "Movement impairing effects (Blessing of Freedom)",
   O_hideEmpty = "Hide empty icons completely",
-  SEC_LIST = "Custom movement debuffs (exact in-game name)", ADD = "Add", CLEAR = "Clear list", EMPTYLIST = "(no custom entries)",
+  SEC_LIST = "Custom movement debuffs (exact in-game name or spell ID)", ADD = "Add", CLEAR = "Clear list", EMPTYLIST = "(no custom entries)",
   LH_BOTH = "Paladin Debuffer is also active – warnings may appear twice. You can turn off the Purify module in the menu or disable Paladin Debuffer.",
   LANG = "Language:", LANG_auto = "Automatic (game language)", LANG_de = "Deutsch", LANG_en = "English",
   LANG_RELOAD = "Language will change after /reload.",
@@ -130,20 +151,31 @@ local T_EN = {
   O_resButton = "Button \"Resurrect next dead player\" (out of combat)",
   RES_BTN = "Resurrect: %s", RES_DRAG = "Resurrect – drag here", RES_NONE = "Nobody dead",
   RES_TIP = "Click casts Redemption on the next dead group member.\nKey binding: Esc > Options > Key Bindings > Paladin Healer.",
+  O_auraEnabled = "Aura icon next to your name (lights up when no aura is active)",
+  AURA_TITLE = "Aura", AURA_NONE = "No aura active", AURA_ACTIVE = "Active: %s", AURA_CHOICE = "Chosen: %s",
+  AURA_L = "Left-click: cast %s", AURA_R = "Right-click: choose another aura", AURA_SET = "Aura: %s",
+  SEC_BLESS = "Blessings & Aura", O_blessEnabled = "Blessing tracker (lights up when a blessing is missing or expiring)",
+  BLESS_MISSING = "Missing", BLESS_LEFT = "%s left", BLESS_OTHER = "  (from another Paladin)", BLESS_UNKNOWN = "Not readable in combat",
+  BLESS_L = "Left-click: %s", BLESS_SL = "Shift + left-click: %s", BLESS_R = "Right-click: choose another blessing",
+  BLESS_SET = "Blessing for %s: %s", BLESS_AUTO = "It remembers the blessing you last cast on this player.",
   DISCORD_BTN = "Discord: help, bugs & ideas",
   DISCORD_MSG = "Help, bugs & ideas on Discord: ",
   DISCORD_NOTICE = "Help, bugs & ideas on our Discord: %s  (/hh discord)",
   DISCORD_POPUP = "Discord server |cff4fb3ffForever-Addons|r\nHelp, bugs & ideas\n\nCopy the link with Ctrl+C and open it in your browser:",
   WN_TITLE = "What's new in Paladin Healer?", WN_CLOSE = "Close", WN_NEVER = "Don't show again",
   WN_HINT = "Open it again anytime with /hh new",
-  WN_TEXT = "|cffffd100More spells for your mouse bindings|r\n"
-    .. "Redemption, all Blessings and Greater Blessings, Assist and the unit menu. Use the mouse wheel to scroll through the list faster.\n\n"
-    .. "|cffffd100Click to resurrect|r\n"
-    .. "Clicking a dead player casts Redemption without targeting. Out of combat, a \"Resurrect next dead player\" button appears (own key binding under Key Bindings).\n\n"
-    .. "|cffffd100Choose your language|r\n"
-    .. "English or Deutsch in the menu (/hh) or with /hh lang de, independent of your game client.\n\n"
-    .. "|cffffd100This window|r\n"
-    .. "Shows up after every update with the latest changes.",
+  WN_TEXT = "|cffffd100New: Aura icon|r\n"
+    .. "A small icon on the left of your health bar shows your aura and lights up when none is active. Left-click casts the chosen aura, right-click picks another one.\n\n"
+    .. "|cffffd100New: Blessing tracker|r\n"
+    .. "Next to Purify and Freedom, an icon shows the right blessing for each player. It lights up when the blessing is missing or about to expire. Left-click casts it, Shift+left-click the Greater Blessing, right-click picks another one. It remembers what you last cast on that player.\n\n"
+    .. "|cffffd100Better detection of roots and slows|r\n"
+    .. "More roots and slows with unique names are detected now, e.g. Fest Frieren. Attack and casting speed slows (Thunder Clap) no longer show a Freedom icon. Once detected, a debuff stays detected even if the game hides it afterwards.\n\n"
+    .. "|cffffd100Better overview|r\n"
+    .. "Boss debuffs are listed first and in red. Dispellable icons glow like spell procs, each type has its own warning sound, and range is detected more reliably. Share your list with /hh list export and /hh list import.\n\n"
+    .. "|cffffd100A debuff isn't detected?|r\n"
+    .. "WoW Forever keeps the name, ID and type of some debuffs secret. Add it yourself with /hh list add Name (or spell ID) and report it on our Discord in #debuff-liste (/hh discord). Every reported debuff gets built into the addon.\n\n"
+    .. "|cffffd100Note|r\n"
+    .. "Paladins can't remove Curses, so they are never shown.",
 }
 
 -- NEU 1.4.4: Sprache waehlbar (Auto / Deutsch / English). Wird beim Login
@@ -214,9 +246,9 @@ local DEFAULTS = {
   scale = 1.0, width = 200, locked = false,
   showSelf = true, showParty = true, classColor = true, showMana = true,
   showAggro = true, rangeFade = true, tooltip = true,
-  warn = true, sound = true, threshold = 35,
+  warn = true, sound = true, threshold = 35, soundByType = true, procGlow = true,
   showFrame = true, showTitle = true, raidMode = "auto", raidTanks = true,
-  autoRes = true, resButton = true, lang = "auto",
+  autoRes = true, resButton = true, lang = "auto", blessEnabled = true, auraEnabled = true,
   lhEnabled = true, poison = true, disease = true, magic = true, useCleanse = true, move = true, hideEmpty = false,
 }
 
@@ -371,7 +403,7 @@ local function ShowWhatsNew()
 
     -- Hoehe an den Text anpassen
     local h = (body:GetStringHeight() or 260) + 42 + 80
-    f:SetHeight(math.max(260, math.min(560, h)))
+    f:SetHeight(math.max(260, math.min(680, h)))
     whatsNew = f
   end
   whatsNew:Show()
@@ -487,11 +519,11 @@ local rows = {}
 local testMode = false
 
 local TEST = {
-  { pct = 1.00, mana = 0.80, lh = { disp = { kind = "Disease", icon = "Interface\\Icons\\Spell_Nature_NullifyDisease" }, dispCount = 2 } },
-  { pct = 0.24, mana = 0.55, aggro = true, lh = { move = { kind = "Move", icon = "Interface\\Icons\\Spell_Frost_FrostNova", name = IS_DE and "Frostnova" or "Frost Nova" } } },
-  { pct = 0.62, mana = 0.30, lh = { disp = { kind = "Poison", icon = "Interface\\Icons\\Spell_Nature_NullifyPoison" }, dispCount = 1 } },
+  { pct = 1.00, mana = 0.80, bless = { key = "wisdom", left = 1500, dur = 3600 }, lh = { disp = { kind = "Disease", icon = "Interface\\Icons\\Spell_Nature_NullifyDisease" }, dispCount = 2 } },
+  { pct = 0.24, mana = 0.55, aggro = true, bless = { key = "might", missing = true }, lh = { move = { kind = "Move", icon = "Interface\\Icons\\Spell_Frost_FrostNova", name = IS_DE and "Frostnova" or "Frost Nova" } } },
+  { pct = 0.62, mana = 0.30, bless = { key = "kings", left = 40, dur = 3600 }, lh = { disp = { kind = "Poison", icon = "Interface\\Icons\\Spell_Nature_NullifyPoison" }, dispCount = 1 } },
   { pct = 0, dead = true, lh = {} },
-  { pct = 0.12, mana = 0.90, far = true, lh = {} },
+  { pct = 0.12, mana = 0.90, far = true, bless = { key = "wisdom", left = 2400, dur = 3600, other = true }, lh = {} },
 }
 local lhState, lhDirty = {}, {}
 local EMPTY = {}
@@ -528,6 +560,461 @@ local function ShowRowTip(r)
     end
   end
   GameTooltip:Show()
+end
+
+------------------------------------------------------------
+-- NEU 1.4.6: Segen-Anzeige (Vorschlag aus den CurseForge-Kommentaren)
+-- Pro Person ein Symbol rechts neben Läutern/Freiheit. Es leuchtet, wenn der
+-- passende Segen fehlt oder in weniger als einer Minute auslaeuft.
+-- Welcher Segen passt: der zuletzt von dir auf diese Person gewirkte, sonst
+-- einer nach Klasse. Linksklick wirkt ihn, Umschalt+Linksklick den grossen
+-- Segen, Rechtsklick waehlt einen anderen (wird pro Spielername gemerkt).
+------------------------------------------------------------
+local BLESS_KEYS = { "might", "wisdom", "kings", "salv", "light", "sanct" }
+local BLESS_TEX = {
+  might = "Interface\\Icons\\Spell_Holy_FistOfJustice", wisdom = "Interface\\Icons\\Spell_Holy_SealOfWisdom",
+  kings = "Interface\\Icons\\Spell_Magic_MageArmor", salv = "Interface\\Icons\\Spell_Holy_SealOfSalvation",
+  light = "Interface\\Icons\\Spell_Holy_PrayerOfHealing02", sanct = "Interface\\Icons\\Spell_Nature_LightningShield",
+}
+local BLESS_CLASS = {
+  WARRIOR = { "might", "kings" }, ROGUE = { "might", "kings" }, HUNTER = { "might", "wisdom", "kings" },
+  MAGE = { "wisdom", "kings" }, PRIEST = { "wisdom", "kings" }, WARLOCK = { "wisdom", "kings" },
+  PALADIN = { "kings", "wisdom", "might" }, DRUID = { "kings", "wisdom", "might" }, SHAMAN = { "kings", "wisdom", "might" },
+}
+local BLESS_WARN = 60 -- Sekunden: darunter leuchtet das Symbol
+local blessState = {}
+
+local function BlessKnown(key)
+  local a = ACTION_BY_KEY[key]
+  return a and Knows(a.id, ActionName(a))
+end
+
+-- Name (normal und gross) -> Segen
+local blessByName
+local function BlessNames()
+  if blessByName then return blessByName end
+  blessByName = {}
+  for _, k in ipairs(BLESS_KEYS) do
+    for _, key in ipairs({ k, "g" .. k }) do
+      local a = ACTION_BY_KEY[key]
+      local n = a and a.id and SpellNameByID(a.id)
+      if n then blessByName[n] = k end
+      if a then blessByName[a.de] = k; blessByName[a.en] = k end
+    end
+  end
+  return blessByName
+end
+
+-- Liest die Segen einer Person. Ergebnis: { [segen] = { left, dur, mine } } oder nil, wenn geheim
+local function ScanBless(u)
+  local names = BlessNames()
+  local found, secret, any = {}, false, false
+  for i = 1, 40 do
+    local a = ns.LH.GetAura(u, i, "HELPFUL")
+    if not a then break end
+    any = true
+    local n = plain(a.name)
+    if type(n) ~= "string" then
+      secret = true
+    else
+      local k = names[n]
+      if k then
+        local ex, du = plain(a.expirationTime), plain(a.duration)
+        ex = (type(ex) == "number" and ex > 0) and ex or nil
+        local src = plain(a.sourceUnit)
+        local mine = (src == "player") or (src == nil and plain(a.isFromPlayerOrPlayerPet) == true)
+        local cur = found[k]
+        if not cur or (mine and not cur.mine) then
+          found[k] = { ex = ex, dur = (type(du) == "number" and du > 0) and du or nil, mine = mine and true or false }
+        end
+      end
+    end
+  end
+  if secret and not next(found) then return nil end
+  return found
+end
+
+local function UnitKey(u)
+  local n = plain(try(UnitName, u))
+  return (type(n) == "string" and n ~= "") and n or nil
+end
+
+-- Welcher Segen soll diese Person bekommen?
+local function WantedBless(u, found)
+  local db = HeilHelferDB
+  local who = UnitKey(u)
+  -- Zuletzt von dir gewirkt: merken
+  if found and who then
+    for k, f in pairs(found) do
+      if f.mine and db.blessFor[who] ~= k then db.blessFor[who] = k end
+    end
+  end
+  local k = who and db.blessFor[who]
+  if k and BlessKnown(k) then return k end
+  local _, cls = UnitClass(u)
+  for _, c in ipairs(BLESS_CLASS[plain(cls) or ""] or { "kings", "wisdom", "might" }) do
+    if BlessKnown(c) then return c end
+  end
+  for _, c in ipairs(BLESS_KEYS) do
+    if BlessKnown(c) then return c end
+  end
+  return nil
+end
+
+local function FormatLeft(sec)
+  if sec >= 60 then return ("%d min"):format(math.floor(sec / 60 + 0.5)) end
+  return ("%d s"):format(math.max(0, math.floor(sec)))
+end
+
+local function ShowBlessTip(b)
+  if not HeilHelferDB.tooltip then return end
+  local key = b.want
+  GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+  if not key then
+    GameTooltip:SetText(T.SEC_BLESS)
+    GameTooltip:AddLine(T.NOT_LEARNED, 1, 0.3, 0.3)
+    GameTooltip:Show()
+    return
+  end
+  local a, g = ACTION_BY_KEY[key], ACTION_BY_KEY["g" .. key]
+  GameTooltip:SetText(DisplayName(a))
+  local st = b.state
+  if b.unknown then
+    GameTooltip:AddLine(T.BLESS_UNKNOWN, 0.7, 0.7, 0.7)
+  elseif not st then
+    GameTooltip:AddLine(T.BLESS_MISSING, 1, 0.8, 0.2)
+  elseif st.left then
+    GameTooltip:AddLine(T.BLESS_LEFT:format(FormatLeft(st.left)) .. (st.mine and "" or T.BLESS_OTHER), 0.6, 1, 0.6)
+  end
+  GameTooltip:AddLine(" ")
+  GameTooltip:AddLine(T.BLESS_L:format(DisplayName(a)), 0.6, 0.8, 1)
+  if g and Knows(g.id, ActionName(g)) then GameTooltip:AddLine(T.BLESS_SL:format(DisplayName(g)), 0.6, 0.8, 1) end
+  GameTooltip:AddLine(T.BLESS_R, 0.6, 0.8, 1)
+  GameTooltip:AddLine(T.BLESS_AUTO, 0.7, 0.7, 0.7, true)
+  GameTooltip:Show()
+end
+
+-- Klick-Belegung des Segen-Symbols (nur ausserhalb des Kampfes)
+local function BindBless(b, u, key)
+  if InCombatLockdown() then HH.pending = true return end
+  b.boundKey = key
+  if key then
+    local a, g = ACTION_BY_KEY[key], ACTION_BY_KEY["g" .. key]
+    b:SetAttribute("type1", "macro")
+    b:SetAttribute("macrotext1", "/cast [@" .. u .. "] " .. ActionName(a))
+    if g and Knows(g.id, ActionName(g)) then
+      b:SetAttribute("shift-type1", "macro")
+      b:SetAttribute("shift-macrotext1", "/cast [@" .. u .. "] " .. ActionName(g))
+    else
+      b:SetAttribute("shift-type1", nil)
+    end
+  else
+    b:SetAttribute("type1", nil)
+    b:SetAttribute("shift-type1", nil)
+  end
+end
+
+local function MakeBlessIcon(r, name)
+  local b = CreateFrame("Button", name, r, "SecureActionButtonTemplate")
+  b:RegisterForClicks("AnyUp", "AnyDown")
+  b.glow = b:CreateTexture(nil, "BACKGROUND")
+  b.glow:SetPoint("TOPLEFT", -2, 2)
+  b.glow:SetPoint("BOTTOMRIGHT", 2, -2)
+  b.glow:SetColorTexture(0, 0, 0, 0)
+  b.border = b:CreateTexture(nil, "BORDER")
+  b.border:SetPoint("TOPLEFT", -1, 1)
+  b.border:SetPoint("BOTTOMRIGHT", 1, -1)
+  b.border:SetColorTexture(0, 0, 0, 0.6)
+  b.icon = b:CreateTexture(nil, "ARTWORK")
+  b.icon:SetAllPoints()
+  b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  b.icon:SetTexture(BLESS_TEX.kings)
+  b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
+  b.cd:SetAllPoints()
+  pcall(b.cd.SetReverse, b.cd, true)
+  b.timer = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+  b.timer:SetPoint("BOTTOM", b, "BOTTOM", 0, 1)
+  pcall(b.timer.SetFont, b.timer, STANDARD_TEXT_FONT, 10, "OUTLINE")
+  b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+  b:HookScript("OnEnter", function(self) ShowBlessTip(self) end)
+  b:HookScript("OnLeave", function() GameTooltip:Hide() end)
+  -- Rechtsklick: anderen Segen fuer diese Person waehlen
+  b:HookScript("OnClick", function(self, button, down)
+    if button ~= "RightButton" or down then return end
+    if InCombatLockdown() then Print(T.AFTERCOMBAT) return end
+    local who = UnitKey(self.unit)
+    if not who then return end
+    local start = 1
+    for k, v in ipairs(BLESS_KEYS) do if v == self.want then start = k end end
+    for step = 1, #BLESS_KEYS do
+      local k = BLESS_KEYS[(start + step - 1) % #BLESS_KEYS + 1]
+      if BlessKnown(k) then
+        HeilHelferDB.blessFor[who] = k
+        self.want = k
+        BindBless(self, self.unit, k)
+        Print(T.BLESS_SET:format(who, DisplayName(ACTION_BY_KEY[k])))
+        break
+      end
+    end
+    ShowBlessTip(self)
+  end)
+  return b
+end
+
+-- Zeichnet das Segen-Symbol einer Zeile
+local function DrawBless(r, now, dead, offline, fake)
+  local b, u, db = r.bless, r.unit, HeilHelferDB
+  b.wantGlow = false
+  if not db.blessEnabled then return end
+  local found, want
+  if fake then
+    want = fake.bless and fake.bless.key or "kings"
+    local fb = fake.bless
+    found = (fb and not fb.missing) and { [want] = { ex = now + fb.left, dur = fb.dur, mine = not fb.other } } or {}
+    b.unknown = false
+  else
+    if blessState[u] == nil and not dead and not offline then blessState[u] = ScanBless(u) or false end
+    found = blessState[u] or nil
+    b.unknown = (blessState[u] == false)
+    want = WantedBless(u, found)
+  end
+  b.want = want
+  if not fake and want ~= b.boundKey and not InCombatLockdown() then BindBless(b, u, want) end
+  if not want or dead or offline then
+    b.icon:SetDesaturated(true)
+    b:SetAlpha(want and 0.25 or 0.15)
+    b.glow:SetColorTexture(0, 0, 0, 0)
+    b.timer:SetText("")
+    b.cd:Hide()
+    return
+  end
+  b.icon:SetTexture(BLESS_TEX[want])
+  local st = found and found[want]
+  if st then st.left = st.ex and (st.ex - now) or nil end
+  b.state = st
+  if b.unknown then
+    -- im Kampf geheim: neutral anzeigen, nicht warnen
+    b.icon:SetDesaturated(true)
+    b:SetAlpha(0.35)
+    b.glow:SetColorTexture(0, 0, 0, 0)
+    b.border:SetColorTexture(0, 0, 0, 0.6)
+    b.timer:SetText("")
+    b.cd:Hide()
+  elseif st and (not st.left or st.left > BLESS_WARN) then
+    -- Segen ist drauf: ruhig anzeigen, Restzeit klein
+    b.icon:SetDesaturated(false)
+    b:SetAlpha(0.55)
+    b.glow:SetColorTexture(0, 0, 0, 0)
+    b.border:SetColorTexture(0.35, 0.65, 1, 0.6)
+    b.timer:SetText(st.left and (st.left >= 60 and tostring(math.floor(st.left / 60)) or "") or "")
+    b.cd:Hide()
+  else
+    -- fehlt oder laeuft bald aus: leuchten
+    b.wantGlow = true
+    local p = 0.55 + 0.45 * math.sin(now * 5)
+    b.icon:SetDesaturated(false)
+    b:SetAlpha(1)
+    b.glow:SetColorTexture(1, 0.82, 0.25, 0.85 * p)
+    b.border:SetColorTexture(1, 0.82, 0.25, 1)
+    b.timer:SetText(st and st.left and FormatLeft(st.left) or "")
+    b.cd:Hide()
+  end
+end
+
+
+------------------------------------------------------------
+-- NEU 1.4.6: Aura-Anzeige neben deinem Namen (wie im Paladin Debuffer)
+-- Zeigt deine aktive Paladin-Aura, leuchtet, wenn keine aktiv ist.
+-- Linksklick wirkt die gewaehlte Aura, Rechtsklick waehlt eine andere.
+------------------------------------------------------------
+-- Reihenfolge = Vorschlag und Durchschalten (Heiler: Konzentration zuerst)
+local AURA_KEYS = { "concentration", "devotion", "retribution", "sanctity", "crusader", "shadow", "frost", "fire" }
+local AURAS = {
+  devotion      = { id = 465,   de = "Aura der Hingabe", en = "Devotion Aura", tex = "Interface\\Icons\\Spell_Holy_DevotionAura" },
+  retribution   = { id = 7294,  de = "Vergeltungsaura", en = "Retribution Aura", tex = "Interface\\Icons\\Spell_Holy_AuraOfLight" },
+  concentration = { id = 19746, de = "Konzentrationsaura", en = "Concentration Aura", tex = "Interface\\Icons\\Spell_Holy_MindSooth" },
+  sanctity      = { id = 20218, de = "Aura der Heiligkeit", en = "Sanctity Aura", tex = "Interface\\Icons\\Spell_Holy_MindVision" },
+  crusader      = { id = 32223, de = "Aura des Kreuzfahrers", en = "Crusader Aura", tex = "Interface\\Icons\\Spell_Holy_CrusaderAura" },
+  shadow        = { id = 19876, de = "Schattenwiderstandsaura", en = "Shadow Resistance Aura", tex = "Interface\\Icons\\Spell_Shadow_SealOfKings" },
+  frost         = { id = 19888, de = "Frostwiderstandsaura", en = "Frost Resistance Aura", tex = "Interface\\Icons\\Spell_Frost_WizardMark" },
+  fire          = { id = 19891, de = "Feuerwiderstandsaura", en = "Fire Resistance Aura", tex = "Interface\\Icons\\Spell_Fire_SealOfFire" },
+}
+local auraState, lastAuraActive = nil, nil -- nil = ungelesen, false = geheim, sonst { active = key|nil }
+
+local function AuraCastName(e) return SpellNameByID(e.id) or (CLIENT_DE and e.de or e.en) end
+local function AuraShowName(e)
+  if FORCED then return IS_DE and e.de or e.en end
+  return AuraCastName(e)
+end
+local function AuraTex(e)
+  local t = plain(try(CS.GetSpellTexture, e.id))
+  if t == nil then t = plain(try(GetSpellTexture, e.id)) end
+  return t or e.tex
+end
+local function AuraKnown(k)
+  local e = AURAS[k]
+  return e and Knows(e.id, AuraCastName(e)) or false
+end
+
+local function ScanAura()
+  local byName = {}
+  for k, e in pairs(AURAS) do byName[AuraCastName(e)] = k; byName[e.de] = k; byName[e.en] = k end
+  local secret = false
+  for i = 1, 40 do
+    local a = ns.LH.GetAura("player", i, "HELPFUL")
+    if not a then break end
+    local n = plain(a.name)
+    if type(n) ~= "string" then
+      secret = true
+    elseif byName[n] then
+      local src = plain(a.sourceUnit)
+      if src == nil or src == "player" then return { active = byName[n] } end
+    end
+  end
+  if secret then return nil end
+  return { active = nil }
+end
+
+local function UpdateAuraState()
+  local ok, res = pcall(ScanAura)
+  if not ok then return end
+  if res then
+    auraState = res
+    if res.active and res.active ~= lastAuraActive then HeilHelferDB.auraChoice = res.active end
+    lastAuraActive = res.active
+  elseif auraState == nil then
+    auraState = false
+  end
+end
+
+local function WantedAura()
+  local c = HeilHelferDB.auraChoice
+  if c and AuraKnown(c) then return c end
+  for _, k in ipairs(AURA_KEYS) do
+    if AuraKnown(k) then return k end
+  end
+  return nil
+end
+
+local function BindAura(b)
+  if InCombatLockdown() then HH.pending = true return end
+  local want = WantedAura()
+  local active = auraState and auraState.active
+  local key = (want and want ~= active) and want or nil
+  b.boundAura = key or false
+  if key then
+    b:SetAttribute("type1", "macro")
+    b:SetAttribute("macrotext1", "/cast " .. AuraCastName(AURAS[key]))
+  else
+    b:SetAttribute("type1", nil)
+  end
+end
+
+local function ShowAuraTip(b)
+  if not HeilHelferDB.tooltip then return end
+  GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+  GameTooltip:SetText(T.AURA_TITLE)
+  local active = auraState and auraState.active
+  if auraState == false then
+    GameTooltip:AddLine(T.BLESS_UNKNOWN, 0.7, 0.7, 0.7)
+  elseif active then
+    GameTooltip:AddLine(T.AURA_ACTIVE:format(AuraShowName(AURAS[active])), 0.6, 1, 0.6)
+  else
+    GameTooltip:AddLine(T.AURA_NONE, 1, 0.8, 0.2)
+  end
+  local want = WantedAura()
+  if want then
+    GameTooltip:AddLine(T.AURA_CHOICE:format(AuraShowName(AURAS[want])), 1, 1, 1)
+    GameTooltip:AddLine(" ")
+    if want ~= active then GameTooltip:AddLine(T.AURA_L:format(AuraShowName(AURAS[want])), 0.6, 0.8, 1) end
+    GameTooltip:AddLine(T.AURA_R, 0.6, 0.8, 1)
+  else
+    GameTooltip:AddLine(T.NOT_LEARNED, 1, 0.3, 0.3)
+  end
+  GameTooltip:Show()
+end
+
+local function MakeAuraIcon(r)
+  local b = CreateFrame("Button", "HeilHelferAuraButton", r, "SecureActionButtonTemplate")
+  b:SetSize(20, 20)
+  b:RegisterForClicks("AnyUp", "AnyDown")
+  b:SetFrameLevel(r.hp:GetFrameLevel() + 3)
+  b.glow = b:CreateTexture(nil, "BACKGROUND")
+  b.glow:SetPoint("TOPLEFT", -2, 2)
+  b.glow:SetPoint("BOTTOMRIGHT", 2, -2)
+  b.glow:SetColorTexture(0, 0, 0, 0)
+  b.border = b:CreateTexture(nil, "BORDER")
+  b.border:SetPoint("TOPLEFT", -1, 1)
+  b.border:SetPoint("BOTTOMRIGHT", 1, -1)
+  b.border:SetColorTexture(0, 0, 0, 0.7)
+  b.icon = b:CreateTexture(nil, "ARTWORK")
+  b.icon:SetAllPoints()
+  b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  b.icon:SetTexture(AURAS.concentration.tex)
+  b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+  b:HookScript("OnEnter", function(self) ShowAuraTip(self) end)
+  b:HookScript("OnLeave", function() GameTooltip:Hide() end)
+  b:HookScript("OnClick", function(self, button, down)
+    if button ~= "RightButton" or down then return end
+    if InCombatLockdown() then Print(T.AFTERCOMBAT) return end
+    local cur = WantedAura()
+    local start = 1
+    for k, v in ipairs(AURA_KEYS) do if v == cur then start = k end end
+    for step = 1, #AURA_KEYS do
+      local k = AURA_KEYS[(start + step - 1) % #AURA_KEYS + 1]
+      if AuraKnown(k) then
+        HeilHelferDB.auraChoice = k
+        Print(T.AURA_SET:format(AuraShowName(AURAS[k])))
+        break
+      end
+    end
+    BindAura(self)
+    ShowAuraTip(self)
+  end)
+  return b
+end
+
+-- Zeichnet das Aura-Symbol; Rueckgabe true = soll leuchten
+local function DrawAura(b)
+  if not HeilHelferDB.auraEnabled then return false end
+  if testMode then
+    b.icon:SetTexture(AuraTex(AURAS.concentration))
+    b.icon:SetDesaturated(false)
+    b:SetAlpha(1)
+    b.glow:SetColorTexture(0, 0, 0, 0)
+    b.border:SetColorTexture(0.35, 0.65, 1, 0.8)
+    return false
+  end
+  local active = auraState and auraState.active
+  local choice = WantedAura()
+  if not InCombatLockdown() and b.boundAura ~= ((choice and choice ~= active) and choice or false) then BindAura(b) end
+  local want = active or choice
+  if not want then
+    b:SetAlpha(0.2)
+    b.icon:SetDesaturated(true)
+    b.glow:SetColorTexture(0, 0, 0, 0)
+    return false
+  end
+  if not pcall(b.icon.SetTexture, b.icon, AuraTex(AURAS[want])) then b.icon:SetTexture(AURAS[want].tex) end
+  if not auraState then
+    b.icon:SetDesaturated(true)
+    b:SetAlpha(0.4)
+    b.glow:SetColorTexture(0, 0, 0, 0)
+    b.border:SetColorTexture(0, 0, 0, 0.7)
+    return false
+  elseif active then
+    b.icon:SetDesaturated(false)
+    b:SetAlpha(1)
+    b.glow:SetColorTexture(0, 0, 0, 0)
+    b.border:SetColorTexture(0.35, 0.65, 1, 0.8)
+    return false
+  end
+  local p = 0.55 + 0.45 * math.sin(GetTime() * 5)
+  b.icon:SetDesaturated(true)
+  b:SetAlpha(1)
+  b.glow:SetColorTexture(1, 0.82, 0.25, 0.85 * p)
+  b.border:SetColorTexture(1, 0.82, 0.25, 1)
+  return true
 end
 
 local function BuildRow(i, unit)
@@ -615,6 +1102,17 @@ local function BuildRow(i, unit)
     b.glow:SetPoint("BOTTOMRIGHT", 2, -2)
   end
   r.move:SetPoint("LEFT", r.disp, "RIGHT", 5, 0)
+
+  -- NEU 1.4.6: Segen-Symbol
+  r.bless = MakeBlessIcon(r, "HeilHelferRow" .. i .. "Bless")
+  r.bless.unit = unit
+
+  -- NEU 1.4.6: Aura-Symbol in deiner eigenen Zeile, links im Lebensbalken
+  if unit == "player" then
+    r.aura = MakeAuraIcon(r)
+    r.aura:SetPoint("LEFT", r.hp, "LEFT", 3, 0)
+  end
+  r.bless:SetSize(isz, isz)
 
   r:HookScript("OnEnter", ShowRowTip)
   r:HookScript("OnLeave", function() GameTooltip:Hide() end)
@@ -830,6 +1328,9 @@ local function UpdateAttributes()
     r.disp:SetAttribute("macrotext2", "/cast [@" .. u .. "] " .. LH.SPELL.freedom)
     r.move:SetAttribute("type", "macro")
     r.move:SetAttribute("macrotext", "/cast [@" .. u .. "] " .. LH.SPELL.freedom)
+    -- Segen: passend zur Person (Name kann sich mit der Gruppe aendern)
+    BindBless(r.bless, u, WantedBless(u, blessState[u] or nil))
+    if r.aura then BindAura(r.aura) end
   end
 end
 
@@ -882,7 +1383,8 @@ end
 local function ApplyLayout()
   if InCombatLockdown() then HH.pending = true return end
   local db = HeilHelferDB
-  local extra = db.lhEnabled and (2 * (ROW_H - 4) + 13) or 0
+  local nIcons = (db.lhEnabled and 2 or 0) + (db.blessEnabled and 1 or 0)
+  local extra = (nIcons > 0) and (nIcons * (ROW_H - 4) + (nIcons - 1) * 5 + 8) or 0
   bar:SetWidth(db.width + extra)
   local n = 0
   for i, r in ipairs(rows) do
@@ -895,6 +1397,19 @@ local function ApplyLayout()
     r.disp:SetPoint("TOPLEFT", r, "TOPLEFT", db.width + 4, -2)
     r.disp:SetShown(db.lhEnabled)
     r.move:SetShown(db.lhEnabled)
+    r.bless:ClearAllPoints()
+    if db.lhEnabled then
+      r.bless:SetPoint("LEFT", r.move, "RIGHT", 5, 0)
+    else
+      r.bless:SetPoint("TOPLEFT", r, "TOPLEFT", db.width + 4, -2)
+    end
+    r.bless:SetShown(db.blessEnabled)
+    if r.aura then
+      r.aura:SetShown(db.auraEnabled)
+      r.name:ClearAllPoints()
+      r.name:SetPoint("LEFT", r.hp, "LEFT", db.auraEnabled and 27 or 6, 0)
+      r.name:SetPoint("RIGHT", r.pct, "LEFT", -4, 0)
+    end
     if enabled then
       n = n + 1
       r:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, -((n - 1) * (ROW_H + 4)))
@@ -1039,7 +1554,7 @@ local function DrawRow(r, now, warns)
   for _, t in ipairs(r.outline) do t:SetColorTexture(or_, og, ob, oa) end
 
   if low then
-    warns[#warns + 1] = { key = u .. ":heal", pct = pct, text = T.W_HEAL:format(label, math.floor(pct * 100 + 0.5)) .. (far and T.FAR or "") }
+    warns[#warns + 1] = { key = u .. ":heal", kind = "heal", pct = pct, text = T.W_HEAL:format(label, math.floor(pct * 100 + 0.5)) .. (far and T.FAR or "") }
   end
 
   -- Läutern-Modul
@@ -1048,11 +1563,17 @@ local function DrawRow(r, now, warns)
   local dispOn = db.lhEnabled and (LH.cache.disp ~= nil) and (db.poison or db.disease or (db.magic and LH.cache.magic))
   local moveOn = db.lhEnabled and db.move and true or false
   if dead or offline then st = EMPTY end
+  pcall(DrawBless, r, now, dead, offline, fake)
+  ns.LH.ProcGlow(r.bless, r.bless.wantGlow and r.bless:IsVisible() and not InCombatLockdown())
+  if r.aura then
+    local okA, glowA = pcall(DrawAura, r.aura)
+    ns.LH.ProcGlow(r.aura, okA and glowA and r.aura:IsVisible())
+  end
   local s1 = LH.DrawIcon(r.disp, st.disp, LH.cache.disp, LH.cache.disp ~= nil, dispOn, u, st.dispCount)
   local s2 = LH.DrawIcon(r.move, st.move, LH.SPELL.freedom, (LH.cache.freedom or testMode) and true or false, moveOn, u)
   local suffix = { far = T.FAR, cd = T.CD }
-  if s1 then warns[#warns + 1] = { key = u .. ":disp", pct = 2, text = T.W_DISP:format(label) .. (suffix[s1] or "") } end
-  if s2 then warns[#warns + 1] = { key = u .. ":move", pct = 2, text = T.W_MOVE:format(label) .. (suffix[s2] or "") } end
+  if s1 then warns[#warns + 1] = { key = u .. ":disp", kind = "disp", boss = LH.IsBoss(st.disp), pct = 2, text = T.W_DISP:format(label) .. (suffix[s1] or "") } end
+  if s2 then warns[#warns + 1] = { key = u .. ":move", kind = "move", boss = LH.IsBoss(st.move), pct = 2, text = T.W_MOVE:format(label) .. (suffix[s2] or "") } end
 end
 
 local lastKeys = {}
@@ -1082,7 +1603,29 @@ end
 -- Läutern-Modul: Debuffs einer Person neu lesen
 local function ScanLH(u)
   lhDirty[u] = nil
+  if HeilHelferDB.blessEnabled then
+    local ok, res = pcall(ScanBless, u)
+    if ok then
+      -- im Kampf geheim: letzten lesbaren Stand behalten
+      if res then blessState[u] = res elseif blessState[u] == nil then blessState[u] = false end
+    end
+  end
+  if u == "player" and HeilHelferDB.auraEnabled then UpdateAuraState() end
   if HeilHelferDB.lhEnabled then lhState[u] = ns.LH.ScanUnit(u) else lhState[u] = EMPTY end
+end
+
+
+-- NEU: Warnton je Art (Idee aus WeakAuras). kind: "heal", "disp" oder "move"
+local SOUND_BY_KIND = { heal = "RAID_WARNING", disp = "READY_CHECK", move = "ALARM_CLOCK_WARNING_3" }
+local function PlayWarnSound(kinds, byType)
+  if not (PlaySound and SOUNDKIT) then return end
+  local id = SOUNDKIT.RAID_WARNING
+  if byType then
+    for _, k in ipairs({ "heal", "disp", "move" }) do
+      if kinds[k] then id = SOUNDKIT[SOUND_BY_KIND[k]] or id break end
+    end
+  end
+  if id then pcall(PlaySound, id) end
 end
 
 local function Redraw()
@@ -1097,6 +1640,10 @@ local function Redraw()
     local ok, err = pcall(ns.Raid.Draw, now, warns)
     if not ok and not firstErr then firstErr = err end
   end
+  -- NEU: Boss-Debuffs vor den anderen Bann-Warnungen und rot (Idee aus WeakAuras)
+  for _, w in ipairs(warns) do
+    if w.boss then w.pct = w.pct - 0.1; w.text = "|cffff5050" .. w.text .. "|r" end
+  end
   table.sort(warns, function(x, y) return x.pct < y.pct end)
 
   local db = HeilHelferDB
@@ -1110,14 +1657,12 @@ local function Redraw()
     warnFrame.text:SetText("")
   end
 
-  local keys, isNew = {}, false
+  local keys, isNew, kinds = {}, false, {}
   for _, w in ipairs(warns) do
     keys[w.key] = true
-    if not lastKeys[w.key] then isNew = true end
+    if not lastKeys[w.key] then isNew = true; kinds[w.kind or "heal"] = true end
   end
-  if isNew and db.warn and db.sound and PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then
-    pcall(PlaySound, SOUNDKIT.RAID_WARNING)
-  end
+  if isNew and db.warn and db.sound then PlayWarnSound(kinds, db.soundByType) end
   lastKeys = keys
 
   if firstErr then error(firstErr, 0) end
@@ -1130,9 +1675,66 @@ local opt
 local Sync -- weiter unten festgelegt
 local function RefreshOptions() end -- wird beim Bau ersetzt
 
+------------------------------------------------------------
+-- NEU: Liste teilen. Export zeigt die ganze Liste als eine Zeile zum
+-- Kopieren (z. B. fuer Discord #debuff-liste), Import fuegt so eine Zeile ein.
+------------------------------------------------------------
+local function ListExportText()
+  return "LIST:" .. table.concat(HeilHelferDB.custom or {}, ";")
+end
+
+local function ListImport(text)
+  text = (text or ""):gsub("^%s*LIST:", "")
+  local n = 0
+  for entry in text:gmatch("[^;]+") do
+    if ns.LH.AddCustom(entry, true) then n = n + 1 end
+  end
+  Print(T.IMPORTED:format(n))
+  if opt and opt:IsShown() then RefreshOptions() end
+end
+
+StaticPopupDialogs["HEILHELFER_LISTEXPORT"] = {
+  text = "", button1 = CLOSE or "OK", hasEditBox = true, editBoxWidth = 340, maxLetters = 0,
+  OnShow = function(self)
+    local eb = self.editBox or self.EditBox
+    if eb then eb:SetText(ListExportText()); eb:HighlightText(); eb:SetFocus() end
+  end,
+  EditBoxOnEnterPressed = function(self) self:GetParent():Hide() end,
+  EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
+  timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+}
+StaticPopupDialogs["HEILHELFER_LISTIMPORT"] = {
+  text = "", button1 = OKAY or "OK", button2 = CANCEL or "Cancel", hasEditBox = true, editBoxWidth = 340, maxLetters = 0,
+  OnShow = function(self)
+    local eb = self.editBox or self.EditBox
+    if eb then eb:SetText(""); eb:SetFocus() end
+  end,
+  OnAccept = function(self)
+    local eb = self.editBox or self.EditBox
+    if eb then ListImport(eb:GetText()) end
+  end,
+  EditBoxOnEnterPressed = function(self)
+    local parent = self:GetParent()
+    ListImport(self:GetText())
+    parent:Hide()
+  end,
+  EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
+  timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+}
+
+local function ShowListExport()
+  StaticPopupDialogs["HEILHELFER_LISTEXPORT"].text = T.EXPORT_POPUP
+  StaticPopup_Show("HEILHELFER_LISTEXPORT")
+end
+
+local function ShowListImport()
+  StaticPopupDialogs["HEILHELFER_LISTIMPORT"].text = T.IMPORT_POPUP
+  StaticPopup_Show("HEILHELFER_LISTIMPORT")
+end
+
 local function BuildOptions()
   opt = CreateFrame("Frame", "HeilHelferOptions", UIParent)
-  opt:SetSize(830, 750)
+  opt:SetSize(830, 790)
   opt:SetPoint("CENTER")
   opt:SetFrameStrata("DIALOG")
   opt:SetMovable(true)
@@ -1307,7 +1909,7 @@ local function BuildOptions()
   local listFs = opt:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   local function RefreshList()
     local list = HeilHelferDB.custom
-    listFs:SetText(#list > 0 and table.concat(list, ", ") or T.EMPTYLIST)
+    listFs:SetText(#list > 0 and ns.LH.CustomListText(list) or T.EMPTYLIST)
   end
   local add = CreateFrame("Button", nil, opt, "UIPanelButtonTemplate")
   add:SetSize(110, 22)
@@ -1337,6 +1939,17 @@ local function BuildOptions()
     Dirty()
     RefreshList()
   end)
+  -- NEU: Liste teilen
+  local exb = CreateFrame("Button", nil, opt, "UIPanelButtonTemplate")
+  exb:SetSize(110, 22)
+  exb:SetPoint("LEFT", clr, "RIGHT", 6, 0)
+  exb:SetText(T.BTN_EXPORT)
+  exb:SetScript("OnClick", function() ShowListExport() end)
+  local imb = CreateFrame("Button", nil, opt, "UIPanelButtonTemplate")
+  imb:SetSize(110, 22)
+  imb:SetPoint("LEFT", exb, "RIGHT", 6, 0)
+  imb:SetText(T.BTN_IMPORT)
+  imb:SetScript("OnClick", function() ShowListImport() end)
   binds[#binds + 1] = RefreshList
 
   -- Schlachtzug
@@ -1385,6 +1998,23 @@ local function BuildOptions()
   Header(T.SEC_RES)
   Check("autoRes", function() Sync() end)
   Check("resButton", function() resUnit = false; UpdateResButton() end)
+
+  -- NEU 1.4.6: Segen-Anzeige
+  y = y - 4
+  Header(T.SEC_BLESS)
+  Check("blessEnabled", function() ApplyLayout(); UpdateAttributes() end)
+  Check("auraEnabled", function() ApplyLayout(); UpdateAttributes() end)
+
+  -- NEU: Warnton je Art und Proc-Leuchtrahmen
+  y = y - 4
+  Header(T.SEC_ALERT)
+  Check("soundByType")
+  Check("procGlow", function()
+    for _, r in ipairs(rows) do
+      ns.LH.ProcGlow(r.disp, false); ns.LH.ProcGlow(r.move, false); ns.LH.ProcGlow(r.bless, false)
+      if r.aura then ns.LH.ProcGlow(r.aura, false) end
+    end
+  end)
 
   -- Sprache
   y = y - 8
@@ -1510,9 +2140,11 @@ local function Help()
   Print("/hh groesse 1.2  – alles größer oder kleiner (0.5 bis 2)")
   Print("/hh check  – prüft, ob das Spiel die Lebenspunkte lesen lässt")
   Print("/hh debuffs  – zeigt, welche Debuffs auf dir erkannt werden")
-  Print("/hh liste add Name  /  /hh liste weg Name  – eigene Bewegungs-Debuffs")
+  Print("/hh liste add Name  /  /hh liste weg Name  – eigene Bewegungs-Debuffs (Name oder Zauber-ID)")
+  Print("/hh liste export  /  /hh liste import  – Liste teilen (eine Zeile zum Kopieren)")
   Print("/hh reset  – Fenster zurück an die Standardposition")
   Print("Wiederbeleben: Klick auf einen Toten wirkt Erlösung. Knopf „Wiederbeleben“ oder eigene Taste (Tastaturbelegung > Heil-Helfer) belebt den nächsten Toten.")
+  Print("/hh lang de  /  en  /  auto  – Sprache wählen (danach /reload)")
   Print("/hh discord  – Link zu unserem Discord-Server (Hilfe, Bugs & Ideen)")
   Print("/hh neu  – Fenster \"Was ist neu\" anzeigen")
   Print("Klick auf eine Zeile heilt diese Person. Belegung im Menü unter „Maus-Belegung“.")
@@ -1577,14 +2209,18 @@ SlashCmdList.HEILHELFER = function(msg)
   elseif cmd == "liste" or cmd == "list" then
     local sub, name = arg:match("^(%S*)%s*(.-)$")
     sub = (sub or ""):lower()
-    if sub == "add" or sub == "neu" then
+    if sub == "export" then
+      ShowListExport()
+    elseif sub == "import" then
+      if name ~= "" then ListImport(name) else ShowListImport() end
+    elseif sub == "add" or sub == "neu" then
       ns.LH.AddCustom(name)
     elseif sub == "weg" or sub == "del" or sub == "remove" then
       ns.LH.RemoveCustom(name)
       Print((IS_DE and "Entfernt: " or "Removed: ") .. name)
     else
       local list = HeilHelferDB.custom
-      Print(#list > 0 and table.concat(list, ", ") or T.EMPTYLIST)
+      Print(#list > 0 and ns.LH.CustomListText(list) or T.EMPTYLIST)
     end
   elseif cmd == "debuffs" then
     local LH = ns.LH
@@ -1659,6 +2295,7 @@ HH:SetScript("OnEvent", function(self, event, ...)
   -- Läutern-Modul: Debuffs sofort neu lesen und anzeigen
   if event == "UNIT_AURA" or event == "LOSS_OF_CONTROL_ADDED" or event == "LOSS_OF_CONTROL_UPDATE" then
     local unit = (event == "UNIT_AURA") and ... or "player"
+    if event == "UNIT_AURA" then pcall(ns.LH.NoteAuraUpdate, unit, select(2, ...)) end
     if bar and ns.Raid and ns.Raid.ready and type(unit) == "string" and (unit:find("^raid") or unit == "player") then
       ns.Raid.MarkAura(unit) -- im Schlachtzug: beim naechsten Durchlauf (alle 0,1 s) lesen
     end
@@ -1690,6 +2327,7 @@ HH:SetScript("OnEvent", function(self, event, ...)
     end
     if type(HeilHelferDB.bind) ~= "table" then HeilHelferDB.bind = {} end
     if type(HeilHelferDB.custom) ~= "table" then HeilHelferDB.custom = {} end
+    if type(HeilHelferDB.blessFor) ~= "table" then HeilHelferDB.blessFor = {} end
     for _, s in ipairs(SLOTS) do
       if not ACTION_BY_KEY[HeilHelferDB.bind[s.key] or ""] then HeilHelferDB.bind[s.key] = s.def end
     end
