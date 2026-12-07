@@ -148,8 +148,17 @@ local function SpellInRange(name, unit)
   local r = try(CS.IsSpellInRange, name, unit)
   if r == nil then r = try(IsSpellInRange, name, unit) end
   r = plain(r)
-  if r == nil then return nil end
-  return r == true or r == 1
+  if r ~= nil then return r == true or r == 1 end
+  -- NEU: Verraet das Spiel die Zauber-Reichweite nicht, die Gruppen-Reichweite
+  -- fragen (ca. 40 m, wie es Raid-Rahmen tun). Idee aus WeakAuras.
+  if unit ~= "player" and UnitInRange then
+    local ok, inR, checked = pcall(UnitInRange, unit)
+    if ok then
+      inR, checked = plain(inR), plain(checked)
+      if checked and inR ~= nil then return inR and true or false end
+    end
+  end
+  return nil
 end
 
 ------------------------------------------------------------
@@ -200,6 +209,8 @@ local MOVE_FALLBACK = {
   "Concussive Shot", "Erschütternder Schuss", "Crippling Poison", "Verkrüppelndes Gift",
   "Mind Flay", "Gedankenschinden", "Earthbind", "Dazed", "Benommen",
   "Curse of Exhaustion", "Fluch der Erschöpfung", "Net", "Netz", "Web",
+  -- Gemeldet von Spielern (Discord #debuff-liste)
+  "Fest Frieren",
 }
 
 local MOVE, MOVE_ID, MOVE_LIST = {}, {}, {}
@@ -220,7 +231,32 @@ local function BuildMoveList()
     AddMove(SpellNameByID(id))
   end
   for _, n in ipairs(MOVE_FALLBACK) do AddMove(n) end
-  for _, n in ipairs(HeilHelferDB.custom or {}) do AddMove(n) end
+  -- NEU: Eintraege der eigenen Liste duerfen auch Zauber-IDs sein (z. B. 12345)
+  for _, n in ipairs(HeilHelferDB.custom or {}) do
+    local id = tonumber(n:match("^%s*(%d+)%s*$") or "")
+    if id then
+      MOVE_ID[id] = true
+      AddMove(SpellNameByID(id))
+    else
+      AddMove(n)
+    end
+  end
+end
+
+-- Anzeige eines Listeneintrags: bei IDs mit Namen aus dem Spiel
+local function CustomLabel(n)
+  local id = tonumber((n or ""):match("^%s*(%d+)%s*$") or "")
+  if id then
+    local nm = SpellNameByID(id)
+    return nm and (n .. " (" .. nm .. ")") or n
+  end
+  return n
+end
+
+local function CustomListText(list)
+  local out = {}
+  for k, n in ipairs(list) do out[k] = CustomLabel(n) end
+  return table.concat(out, ", ")
 end
 
 ------------------------------------------------------------
@@ -280,7 +316,26 @@ end
 local MOVE_WORDS = {
   "bewegung", "bewegen", "gewurzelt", "gefesselt", "festgefroren", "immobil",
   "movement", "rooted", "snared", "cannot move", "can't move", "unable to move",
+  -- NEU: mehr eindeutige Woerter fuer Fesseln mit eigenen Namen
+  "eingefroren", "festgehalten", "festfrieren", "fest frieren",
+  "frozen in place", "frozen solid", "ensnared", "entangled",
 }
+-- NEU: "verlangsamt"/"slowed" zaehlen nur, wenn die Zeile nicht von Angriffs-
+-- oder Zaubertempo spricht (das entfernt Segen der Freiheit nicht, z. B. Donnerknall)
+local MOVE_WEAK = { "verlangsamt", "slowed", "speed reduced" }
+local MOVE_EXCLUDE = { "angriff", "zauber", "attack", "casting", "cast speed" }
+local function MoveLine(low)
+  for _, w in ipairs(MOVE_WORDS) do
+    if low:find(w, 1, true) then return true end
+  end
+  for _, x in ipairs(MOVE_EXCLUDE) do
+    if low:find(x, 1, true) then return false end
+  end
+  for _, w in ipairs(MOVE_WEAK) do
+    if low:find(w, 1, true) then return true end
+  end
+  return false
+end
 local TYPE_WORDS = {
   Gift = "Poison", Krankheit = "Disease", Magie = "Magic", Fluch = "Curse",
   Poison = "Poison", Disease = "Disease", Magic = "Magic", Curse = "Curse",
@@ -350,7 +405,7 @@ local function TypeFromLine(line)
 end
 
 -- Liefert: Art ("Poison"/"Disease"/"Magic"/nil), bewegungseinschraenkend?, Name
-local function Classify(unit, i, a, filter)
+local function ClassifyRaw(unit, i, a, filter)
   local t = NormType(plain(a.dispelName))
   local n = plain(a.name)
   if type(n) ~= "string" then n = nil end
@@ -369,10 +424,7 @@ local function Classify(unit, i, a, filter)
     for _, line in ipairs(lines) do
       if not c.t then c.t = TypeFromLine(line) end
       if not c.move then
-        local low = line:lower()
-        for _, w in ipairs(MOVE_WORDS) do
-          if low:find(w, 1, true) then c.move = true break end
-        end
+        if MoveLine(line:lower()) then c.move = true end
       end
     end
     if key and #lines > 0 then
@@ -381,6 +433,57 @@ local function Classify(unit, i, a, filter)
     end
   end
   return t or c.t, move or c.move, n
+end
+
+-- NEU: Gedaechtnis pro Aura-Kennnummer (auraInstanceID). Was einmal lesbar
+-- erkannt wurde, bleibt erkannt, auch wenn WoW Forever die Werte danach
+-- (z. B. im Kampf) geheim haelt. Idee aus WeakAuras.
+local instMem = {}
+local function Classify(unit, i, a, filter)
+  local t, mv, n = ClassifyRaw(unit, i, a, filter)
+  local inst = plain(a.auraInstanceID)
+  if type(inst) ~= "number" then return t, mv, n end
+  local now = GetTime()
+  local m = instMem[unit]
+  if not m then m = {}; instMem[unit] = m end
+  if i == 1 and (m.prune or 0) < now then
+    -- alte Eintraege (Aura laenger nicht gesehen) entfernen
+    m.prune = now + 5
+    for k, v in pairs(m) do
+      if type(v) == "table" and v.last < now - 5 then m[k] = nil end
+    end
+  end
+  local e = m[inst]
+  if e then
+    t, mv, n = t or e.t, mv or e.mv, n or e.n
+  end
+  if t or mv or n then
+    m[inst] = { t = t, mv = mv and true or false, n = n, last = now }
+  elseif e then
+    e.last = now
+  end
+  return t, mv, n
+end
+
+-- NEU: Bei UNIT_AURA meldet das Spiel, welche Auren dazukamen oder weg sind.
+-- Neue Debuffs werden sofort eingeordnet und gemerkt (wie WeakAuras es macht),
+-- entfernte aus dem Gedaechtnis geloescht.
+local function NoteAuraUpdate(unit, info)
+  if type(info) ~= "table" or type(unit) ~= "string" then return end
+  if info.addedAuras then
+    for _, a in ipairs(info.addedAuras) do
+      if type(a) == "table" and plain(a.isHarmful) ~= false then
+        pcall(Classify, unit, 0, a, "HARMFUL")
+      end
+    end
+  end
+  local m = instMem[unit]
+  if m and info.removedAuraInstanceIDs then
+    for _, id in ipairs(info.removedAuraInstanceIDs) do
+      local pid = plain(id)
+      if pid then m[pid] = nil end
+    end
+  end
 end
 
 -- Kontrollverlust-Anzeige des Spiels (nur fuer dich selbst)
@@ -573,7 +676,7 @@ end
 -- "far" = zu weit weg, "cd" = Zauber hat noch Abklingzeit
 -- FIX 1.1: Die Warnung kommt jetzt immer sofort, auch bei Abklingzeit oder
 -- zu grosser Entfernung (dann mit Hinweis), statt unterdrueckt zu werden.
-local function DrawIcon(b, d, spell, known, enabled, unit, count)
+local function DrawIconRaw(b, d, spell, known, enabled, unit, count)
   b.data = d
   local db = HeilHelferDB
 
@@ -660,8 +763,35 @@ local function DrawIcon(b, d, spell, known, enabled, unit, count)
   return "go"
 end
 
+-- NEU: Leuchtrahmen wie bei Zauber-Procs auf der Aktionsleiste, solange das
+-- Symbol jetzt klickbar ist. Nutzt Blizzards eigenen Effekt, falls vorhanden.
+local function ProcGlow(b, on)
+  on = (on and HeilHelferDB and HeilHelferDB.procGlow) and true or false
+  if b.procOn == on then return end
+  b.procOn = on
+  local M = ActionButtonSpellAlertManager
+  if on then
+    if M and M.ShowAlert then pcall(M.ShowAlert, M, b)
+    elseif ActionButton_ShowOverlayGlow then pcall(ActionButton_ShowOverlayGlow, b) end
+  else
+    if M and M.HideAlert then pcall(M.HideAlert, M, b)
+    elseif ActionButton_HideOverlayGlow then pcall(ActionButton_HideOverlayGlow, b) end
+  end
+end
 
-local function AddCustom(name)
+local function DrawIcon(b, d, spell, known, enabled, unit, count)
+  local res = DrawIconRaw(b, d, spell, known, enabled, unit, count)
+  ProcGlow(b, res == "go" and b:IsVisible())
+  return res
+end
+
+-- NEU: Debuff von einem Boss? (fuer die Reihenfolge der Warnungen)
+local function IsBoss(d)
+  return (d and type(d.aura) == "table" and plain(d.aura.isBossAura) == true) and true or false
+end
+
+
+local function AddCustom(name, quiet)
   name = (name or ""):gsub("^%s+", ""):gsub("%s+$", "")
   if name == "" then return end
   local list = HeilHelferDB.custom
@@ -671,7 +801,8 @@ local function AddCustom(name)
   list[#list + 1] = name
   BuildMoveList()
   if ns.LH.onChange then ns.LH.onChange() end
-  Print((IS_DE and "Hinzugefügt: " or "Added: ") .. name)
+  if not quiet then Print((IS_DE and "Hinzugefügt: " or "Added: ") .. CustomLabel(name)) end
+  return true
 end
 
 local function RemoveCustom(name)
@@ -698,7 +829,8 @@ ns.LH = { SetLanguage = SetLanguage,
   T = T, TEX = TEX, SPELL = SPELL, cache = cache,
   ResolveSpells = ResolveSpells, BuildMoveList = BuildMoveList, RefreshCache = RefreshCache,
   ScanUnit = ScanUnit, MakeIcon = MakeIcon, DrawIcon = DrawIcon,
+  IsBoss = IsBoss, ProcGlow = ProcGlow, NoteAuraUpdate = NoteAuraUpdate,
   AddCustom = AddCustom, RemoveCustom = RemoveCustom,
-  GetAura = GetAura, Classify = Classify, LossOfControlMove = LossOfControlMove,
+  GetAura = GetAura, Classify = Classify, CustomListText = CustomListText, LossOfControlMove = LossOfControlMove,
   plain = plain,
 }
