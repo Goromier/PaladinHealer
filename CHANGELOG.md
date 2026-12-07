@@ -1,5 +1,21 @@
 # Paladin Healer (Heil-Helfer) – Changelog
 
+## 1.4.6
+- **Neu: Aura-Anzeige neben deinem Namen** (links im eigenen Lebensbalken). Zeigt deine aktive Paladin-Aura und leuchtet, wenn keine aktiv ist (z. B. nach dem Wiederbeleben). Linksklick wirkt die gewählte Aura, Rechtsklick wählt eine andere; gemerkt wird die zuletzt gewirkte. Ist die Aura schon an, passiert beim Klick nichts. Abschaltbar unter „Segen & Aura“.
+- **Neu: Segen-Anzeige** (Vorschlag aus den CurseForge-Kommentaren). Pro Person ein Symbol rechts neben Läutern/Freiheit, das leuchtet, wenn der passende Segen fehlt oder in unter einer Minute ausläuft. Linksklick wirkt den Segen, Umschalt+Linksklick den großen Segen, Rechtsklick wählt einen anderen. Gemerkt wird pro Spieler der zuletzt von dir gewirkte Segen, sonst ein passender nach Klasse. Abschaltbar im Menü unter „Segen“. Im Kampf, wenn WoW Forever die Buffs geheim hält, bleibt das Symbol neutral.
+- **Bessere Erkennung von Fesseln und Verlangsamungen:** neue Erkennungswörter auf Deutsch und Englisch (z. B. „eingefroren“, „festgehalten“, „frozen in place“, „ensnared“). „Verlangsamt“/„slowed“ zählt nur, wenn es nicht um Angriffs- oder Zaubertempo geht – Donnerknall & Co. bekommen kein Freiheit-Symbol mehr.
+- **Erkannte Debuffs bleiben erkannt:** Das Addon merkt sich jeden Debuff über seine Kennnummer. Hält WoW Forever Name oder Art danach geheim (z. B. im Kampf), bleibt die Anzeige trotzdem bestehen.
+- **Eigene Liste mit Zauber-IDs:** `/hh liste add 12345` funktioniert jetzt auch mit IDs – unabhängig von der Spielsprache. Die Liste zeigt den Namen aus dem Spiel dazu.
+- **Boss-Debuffs zuerst:** In der großen Warnung stehen Debuffs von Bossen ganz oben und in Rot.
+- **Proc-Leuchtrahmen:** Symbole, die du jetzt bannen kannst, leuchten wie Zauber-Procs auf der Aktionsleiste (abschaltbar).
+- **Warnton je Art:** eigener Ton für Bannen, Freiheit und Heilen (abschaltbar).
+- **Zuverlässigere Reichweite:** Verrät das Spiel die Zauber-Reichweite nicht, wird die Gruppen-Reichweite gefragt.
+- **Liste teilen:** `/hh liste export` zeigt die eigene Liste als eine Zeile zum Kopieren, `/hh liste import` fügt so eine Zeile ein – auch als Knöpfe im Menü.
+- **Debuff-Änderungen direkt auswerten:** Neue Debuffs werden schon beim Auftauchen eingeordnet und gemerkt (Idee aus WeakAuras).
+- **Neu fest eingebaut:** „Fest Frieren“ (gemeldet im Discord-Kanal #debuff-liste).
+- Fenster „Was ist neu“ mit Hinweis auf geheime Debuff-Werte, `/hh liste add Name` und den Discord-Kanal #debuff-liste.
+- Hilfe (`/hh hilfe`) nennt jetzt auch `/hh lang`.
+
 ## 1.4.5
 - **Neu: Fenster „Was ist neu“.** Erscheint nach einem Update beim Einloggen und zeigt die Neuerungen. „Schließen“ blendet es bis zum nächsten Login aus, „Nicht mehr anzeigen“ bis zum nächsten Update. Jederzeit wieder öffnen mit `/hh neu` (englisch `/hh new`).
 
