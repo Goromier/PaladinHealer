@@ -405,7 +405,17 @@ local function TypeFromLine(line)
 end
 
 -- Liefert: Art ("Poison"/"Disease"/"Magic"/nil), bewegungseinschraenkend?, Name
-local function ClassifyRaw(unit, i, a, filter)
+-- NEU: Symbol-Gedaechtnis. Was ausserhalb des Kampfes erkannt wurde, wird
+-- mit seinem Symbol gemerkt (dauerhaft). Haelt das Spiel im Kampf Name und
+-- Zauber-ID geheim, das Symbol aber nicht, wird der Debuff daran erkannt.
+local function IconMem()
+  local db = HeilHelferDB
+  if type(db) ~= "table" then return nil end
+  if type(db.iconMem) ~= "table" then db.iconMem = {} end
+  return db.iconMem
+end
+
+local function ClassifyRawInner(unit, i, a, filter)
   local t = NormType(plain(a.dispelName))
   local n = plain(a.name)
   if type(n) ~= "string" then n = nil end
@@ -433,6 +443,27 @@ local function ClassifyRaw(unit, i, a, filter)
     end
   end
   return t or c.t, move or c.move, n
+end
+
+local function ClassifyRaw(unit, i, a, filter)
+  local t, mv, n = ClassifyRawInner(unit, i, a, filter)
+  local icon = plain(a.icon)
+  if type(icon) ~= "number" and type(icon) ~= "string" then return t, mv, n end
+  local mem = IconMem()
+  if not mem then return t, mv, n end
+  local nameKnown = type(plain(a.name)) == "string" or type(plain(a.spellId)) == "number"
+  if nameKnown then
+    if t or mv then
+      local e = mem[icon]
+      if not e or e.t ~= t or e.mv ~= (mv and true or false) then
+        mem[icon] = { t = t, mv = mv and true or false }
+      end
+    end
+  elseif not (t or mv) then
+    local e = mem[icon]
+    if e then return e.t, e.mv, n end
+  end
+  return t, mv, n
 end
 
 -- NEU: Gedaechtnis pro Aura-Kennnummer (auraInstanceID). Was einmal lesbar
