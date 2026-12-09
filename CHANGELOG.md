@@ -1,5 +1,13 @@
 # Paladin Healer (Heil-Helfer) – Changelog
 
+## 1.4.7
+- **Neu: Lebensanzeige in Zahlen.** Wählbar im Menü unter „Lebensanzeige“ oder mit `/hh leben prozent|zahlen|beides`: Prozent (72%), Zahlen (3245 / 4512) oder beides. Der Name hat Vorrang; passt der Text nicht, wird automatisch eine kürzere Form gezeigt.
+- **Neu: Ressourcenbalken für alle Klassen.** Dicker (9 px) und in passender Farbe: Mana (blau), Wut (rot), Energie (gelb), Fokus (orange). Mana steht in Prozent im Balken, Wut/Energie als Wert. Auch die Raid-Kacheln zeigen die passende Ressource.
+- **Behoben: Segen und Aura im Kampf.** WoW Forever liefert Buffs im (Boss-)Kampf oft nicht oder nur teilweise. Statt „fehlt“ bleibt jetzt der letzte bekannte Stand stehen (Segen bis zur gemerkten Restzeit), nach dem Kampf wird neu gelesen.
+- **Behoben: Prozentanzeige**, wenn das Spiel den Wert geheim hält (Gruppe und Raid).
+- **Symbol-Gedächtnis:** Einmal erkannte Debuffs werden zusätzlich an ihrem Symbol wiedererkannt, wenn das Spiel im Kampf Name und ID geheim hält.
+- Diagnose: `/hh leben test`; `/hh debuffs` zeigt jetzt auch Symbol und Kampfstatus.
+
 ## 1.4.6
 - **Neu: Aura-Anzeige neben deinem Namen** (links im eigenen Lebensbalken). Zeigt deine aktive Paladin-Aura und leuchtet, wenn keine aktiv ist (z. B. nach dem Wiederbeleben). Linksklick wirkt die gewählte Aura, Rechtsklick wählt eine andere; gemerkt wird die zuletzt gewirkte. Ist die Aura schon an, passiert beim Klick nichts. Abschaltbar unter „Segen & Aura“.
 - **Neu: Segen-Anzeige** (Vorschlag aus den CurseForge-Kommentaren). Pro Person ein Symbol rechts neben Läutern/Freiheit, das leuchtet, wenn der passende Segen fehlt oder in unter einer Minute ausläuft. Linksklick wirkt den Segen, Umschalt+Linksklick den großen Segen, Rechtsklick wählt einen anderen. Gemerkt wird pro Spieler der zuletzt von dir gewirkte Segen, sonst ein passender nach Klasse. Abschaltbar im Menü unter „Segen“. Im Kampf, wenn WoW Forever die Buffs geheim hält, bleibt das Symbol neutral.
