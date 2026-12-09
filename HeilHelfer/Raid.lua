@@ -500,8 +500,12 @@ local function DrawTile(b, now, warns, seen)
     if dead or offline then SetBar(b.hp, 0, 1) else SetBar(b.hp, h, m) end
     aggro = d.showAggro and A.HasAggro(u)
     far = d.rangeFade and not A.InRange(u)
-    mtype = A.plain(A.try(UnitPowerType, u))
-    mcur, mmax = A.try(UnitPower, u, 0), A.try(UnitPowerMax, u, 0)
+    if A.ReadPower then
+      mtype, mcur, mmax = A.ReadPower(u)
+    else
+      mtype = A.plain(A.try(UnitPowerType, u))
+      mcur, mmax = A.try(UnitPower, u, 0), A.try(UnitPowerMax, u, 0)
+    end
     st = rstate[u] or EMPTY
   end
 
@@ -519,11 +523,16 @@ local function DrawTile(b, now, warns, seen)
       b.hp:SetStatusBarColor(A.HealthColor(pct))
     end
     b.name:SetTextColor(1, 1, 1)
-    b.pct:SetText((p.pct and pct) and ("%d%%"):format(math.floor(pct * 100 + 0.5)) or "")
+    if p.pct then
+      if A.SetPctText then A.SetPctText(b.pct, pct, (not fake) and u or nil) else b.pct:SetText(pct and ("%d%%"):format(math.floor(pct * 100 + 0.5)) or "") end
+    else
+      b.pct:SetText("")
+    end
   end
 
-  if d.showMana and mtype == 0 and not dead and not offline then
+  if d.showMana and mtype ~= nil and (mtype == 0 or A.PowerColor) and not dead and not offline then
     SetBar(b.mana, mcur, mmax)
+    if A.PowerColor then b.mana:SetStatusBarColor(A.PowerColor(mtype)) end
     b.mana:SetAlpha(1)
   else
     b.mana:SetAlpha(0)
