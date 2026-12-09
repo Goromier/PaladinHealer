@@ -8,7 +8,7 @@
 local ADDON, ns = ...
 local HH = CreateFrame("Frame", "HeilHelferCore")
 
-local VERSION = "1.4.6"
+local VERSION = "1.4.7"
 local DISCORD = "https://discord.gg/uEaAeNwx8R"
 
 -- Tastaturbelegung (Bindings.xml): naechsten Toten wiederbeleben
@@ -34,7 +34,8 @@ local T_DE = {
   O_showSelf = "Mich selbst anzeigen",
   O_showParty = "Gruppenmitglieder anzeigen",
   O_classColor = "Balken in Klassenfarbe (sonst grün bis rot nach Leben)",
-  O_showMana = "Manabalken anzeigen",
+  O_showMana = "Ressourcenbalken anzeigen (Mana, Wut, Energie)",
+  O_manaPct = "Mana in Prozent, Wut/Energie als Wert anzeigen",
   O_showFrame = "Rahmen um die Anzeige",
   O_showTitle = "Titelleiste anzeigen (beim Entsperren immer sichtbar)",
   O_showAggro = "Aggro anzeigen (roter Rahmen)",
@@ -67,6 +68,8 @@ local T_DE = {
   SEC_LIST = "Eigene Bewegungs-Debuffs (Name genau wie im Spiel oder Zauber-ID)", ADD = "Hinzufügen", CLEAR = "Liste leeren", EMPTYLIST = "(keine eigenen Einträge)",
   LH_BOTH = "Der Läutern-Helfer ist zusätzlich aktiv – Warnungen können doppelt erscheinen. Du kannst das Läutern-Modul im Menü abschalten oder den Läutern-Helfer deaktivieren.",
   LANG = "Sprache:", LANG_auto = "Automatisch (wie das Spiel)", LANG_de = "Deutsch", LANG_en = "English",
+  HPTEXT = "Lebensanzeige:", HPTEXT_pct = "Prozent (72%)", HPTEXT_num = "Zahlen (3245 / 4512)", HPTEXT_both = "Zahlen und Prozent",
+  HPTEXT_SET = "Lebensanzeige: %s",
   LANG_RELOAD = "Sprache wird nach /reload übernommen.",
   SEC_RES = "Wiederbeleben",
   O_autoRes = "Klick auf Tote wirkt Erlösung (ohne Ziel wählen)",
@@ -86,7 +89,11 @@ local T_DE = {
   DISCORD_POPUP = "Discord-Server |cff4fb3ffForever-Addons|r\nHilfe, Bugs & Ideen\n\nLink mit Strg+C kopieren und im Browser öffnen:",
   WN_TITLE = "Was ist neu im Heil-Helfer?", WN_CLOSE = "Schließen", WN_NEVER = "Nicht mehr anzeigen",
   WN_HINT = "Jederzeit wieder öffnen mit /hh neu",
-  WN_TEXT = "|cffffd100Neu: Aura-Anzeige|r\n"
+  WN_TEXT = "|cffffd100Neu in 1.4.7: Leben in Zahlen|r\n"
+    .. "Die Lebensanzeige kann jetzt Prozent, Zahlen (3245 / 4512) oder beides zeigen. Einstellen im Menü unter „Lebensanzeige“ oder mit /hh leben beides. Der Ressourcenbalken ist dicker, zeigt auch Wut (rot), Energie (gelb) und Fokus und dazu Mana in Prozent bzw. Wut/Energie als Wert.\n\n"
+    .. "|cffffd100Behoben|r\n"
+    .. "Segen- und Aura-Anzeige meldeten im Kampf fälschlich „fehlt“, weil das Spiel Buffs im Kampf oft geheim hält. Jetzt bleibt der letzte bekannte Stand stehen (auch im Bosskampf), und nach dem Kampf wird neu geprüft. Debuffs werden zusätzlich an ihrem Symbol wiedererkannt, wenn das Spiel im Kampf Name und ID geheim hält. Die Prozentanzeige funktioniert auch, wenn das Spiel den Wert geheim hält.\n\n"
+    .. "|cffffd100Neu: Aura-Anzeige|r\n"
     .. "Links in deinem Lebensbalken zeigt ein kleines Symbol deine Aura. Es leuchtet, wenn keine aktiv ist. Linksklick wirkt die gewählte Aura, Rechtsklick wählt eine andere.\n\n"
     .. "|cffffd100Neu: Segen-Anzeige|r\n"
     .. "Rechts neben Läutern und Freiheit zeigt ein Symbol den passenden Segen. Es leuchtet, wenn er fehlt oder bald ausläuft. Linksklick wirkt ihn, Umschalt+Linksklick den großen Segen, Rechtsklick wählt einen anderen. Gemerkt wird der Segen, den du zuletzt auf diese Person gewirkt hast.\n\n"
@@ -112,7 +119,8 @@ local T_EN = {
   O_showSelf = "Show myself",
   O_showParty = "Show party members",
   O_classColor = "Bars in class color (otherwise green to red by health)",
-  O_showMana = "Show mana bars",
+  O_showMana = "Show power bars (mana, rage, energy)",
+  O_manaPct = "Show mana percent and rage/energy value",
   O_showFrame = "Frame around the display",
   O_showTitle = "Show title bar (always visible while unlocked)",
   O_showAggro = "Show aggro (red border)",
@@ -145,6 +153,8 @@ local T_EN = {
   SEC_LIST = "Custom movement debuffs (exact in-game name or spell ID)", ADD = "Add", CLEAR = "Clear list", EMPTYLIST = "(no custom entries)",
   LH_BOTH = "Paladin Debuffer is also active – warnings may appear twice. You can turn off the Purify module in the menu or disable Paladin Debuffer.",
   LANG = "Language:", LANG_auto = "Automatic (game language)", LANG_de = "Deutsch", LANG_en = "English",
+  HPTEXT = "Health text:", HPTEXT_pct = "Percent (72%)", HPTEXT_num = "Numbers (3245 / 4512)", HPTEXT_both = "Numbers and percent",
+  HPTEXT_SET = "Health text: %s",
   LANG_RELOAD = "Language will change after /reload.",
   SEC_RES = "Resurrection",
   O_autoRes = "Clicking a dead player casts Redemption (no targeting)",
@@ -164,7 +174,11 @@ local T_EN = {
   DISCORD_POPUP = "Discord server |cff4fb3ffForever-Addons|r\nHelp, bugs & ideas\n\nCopy the link with Ctrl+C and open it in your browser:",
   WN_TITLE = "What's new in Paladin Healer?", WN_CLOSE = "Close", WN_NEVER = "Don't show again",
   WN_HINT = "Open it again anytime with /hh new",
-  WN_TEXT = "|cffffd100New: Aura icon|r\n"
+  WN_TEXT = "|cffffd100New in 1.4.7: Health as numbers|r\n"
+    .. "The health text can now show percent, numbers (3245 / 4512) or both. Set it in the menu under \"Health text\" or with /hh health both. The power bar is thicker, also shows rage (red), energy (yellow) and focus, plus mana percent or the rage/energy value.\n\n"
+    .. "|cffffd100Fixed|r\n"
+    .. "The blessing and aura tracker wrongly showed \"missing\" in combat because the game often hides buffs during combat. It now keeps the last known state (also in boss fights) and checks again after combat. Debuffs are also recognized by their icon when the game hides name and ID in combat. The percent text also works when the game hides the value.\n\n"
+    .. "|cffffd100New: Aura icon|r\n"
     .. "A small icon on the left of your health bar shows your aura and lights up when none is active. Left-click casts the chosen aura, right-click picks another one.\n\n"
     .. "|cffffd100New: Blessing tracker|r\n"
     .. "Next to Purify and Freedom, an icon shows the right blessing for each player. It lights up when the blessing is missing or about to expire. Left-click casts it, Shift+left-click the Greater Blessing, right-click picks another one. It remembers what you last cast on that player.\n\n"
@@ -244,7 +258,7 @@ local SLOTS = {
 ------------------------------------------------------------
 local DEFAULTS = {
   scale = 1.0, width = 200, locked = false,
-  showSelf = true, showParty = true, classColor = true, showMana = true,
+  showSelf = true, showParty = true, classColor = true, showMana = true, manaPct = true, hpText = "pct",
   showAggro = true, rangeFade = true, tooltip = true,
   warn = true, sound = true, threshold = 35, soundByType = true, procGlow = true,
   showFrame = true, showTitle = true, raidMode = "auto", raidTanks = true,
@@ -252,8 +266,8 @@ local DEFAULTS = {
   lhEnabled = true, poison = true, disease = true, magic = true, useCleanse = true, move = true, hideEmpty = false,
 }
 
-local ROW_H = 36
-local HP_H = 26
+local ROW_H = 40
+local HP_H = 24
 local TITLE_H = 20
 local PADDING = 8
 local FLAT = "Interface\\Buttons\\WHITE8X8"     -- flache Textur fuer modernes Design
@@ -484,10 +498,129 @@ local function ReadHealth(unit)
   return h, m, pct
 end
 
+-- NEU 1.4.7: Lebensanzeige als Prozent, Zahlen oder beides (HeilHelferDB.hpText)
+local function ShortNum(n)
+  if n >= 100000 then return ("%dk"):format(math.floor(n / 1000 + 0.5)) end
+  if n >= 10000 then return ("%.1fk"):format(n / 1000) end
+  return tostring(math.floor(n + 0.5))
+end
+
+-- NEU 1.4.7: Mana in Prozent (auch wenn das Spiel den Wert geheim haelt)
+local function SetManaText(fs, cur, max, unit)
+  local pc, pm = plain(cur), plain(max)
+  if type(pc) == "number" and type(pm) == "number" and pm > 0 then
+    fs:SetText(("%d%%"):format(math.floor(pc / pm * 100 + 0.5)))
+    return
+  end
+  if unit and UnitPowerPercent and CurveConstants and CurveConstants.ScaleTo100 then
+    local sp = try(UnitPowerPercent, unit, 0, true, CurveConstants.ScaleTo100)
+    if sp ~= nil and pcall(fs.SetFormattedText, fs, "%.0f%%", sp) then return end
+  end
+  fs:SetText("")
+end
+
+-- Nur Prozent anzeigen, auch wenn das Spiel den Wert geheim haelt (fuer Raid-Kacheln)
+local function SetPctText(fs, pct, unit)
+  if pct then fs:SetText(("%d%%"):format(math.floor(pct * 100 + 0.5))) return end
+  if unit and CurveConstants and CurveConstants.ScaleTo100 then
+    local sp = try(UnitHealthPercent, unit, true, CurveConstants.ScaleTo100)
+    if sp ~= nil and pcall(fs.SetFormattedText, fs, "%.0f%%", sp) then return end
+  end
+  fs:SetText("")
+end
+
+local function SetHealthText(fs, h, m, pct, unit)
+  local mode = HeilHelferDB and HeilHelferDB.hpText or "pct"
+  local ptxt = pct and ("%d%%"):format(math.floor(pct * 100 + 0.5)) or nil
+  if mode == "pct" then
+    if ptxt then fs:SetText(ptxt) return end
+    -- FIX: Prozent geheim (WoW Forever): als 0..100 vom Spiel holen und vom Spiel anzeigen lassen
+    if unit and CurveConstants and CurveConstants.ScaleTo100 then
+      local sp = try(UnitHealthPercent, unit, true, CurveConstants.ScaleTo100)
+      if sp ~= nil and pcall(fs.SetFormattedText, fs, "%.0f%%", sp) then return end
+    end
+    fs:SetText("")
+    return
+  end
+  -- FIX: Der Name hat Vorrang. Der Lebenstext darf hoechstens gut die Haelfte
+  -- des Balkens belegen; passt er nicht, wird eine kuerzere Form genommen.
+  local bar = fs:GetParent()
+  local maxW = (bar and bar:GetWidth() or 180) * 0.55
+  local function Fits()
+    local ok, w = pcall(fs.GetStringWidth, fs)
+    w = ok and plain(w) or nil
+    return type(w) ~= "number" or w <= maxW
+  end
+  local ph, pm = plain(h), plain(m)
+  local tries = {}
+  if type(ph) == "number" and type(pm) == "number" and pm > 0 then
+    local cur, max = ShortNum(ph), ShortNum(pm)
+    if mode == "both" and ptxt then
+      tries = { cur .. " / " .. max .. " · " .. ptxt, cur .. " · " .. ptxt }
+    else
+      tries = { cur .. " / " .. max, cur }
+    end
+    for _, t in ipairs(tries) do
+      fs:SetText(t)
+      if Fits() then return end
+    end
+    fs:SetText(mode == "both" and (ptxt or cur) or cur)
+    return
+  end
+  -- Werte geheim (WoW Forever): das Spiel darf sie selbst anzeigen
+  if h ~= nil then
+    local sp
+    if mode == "both" and not ptxt and unit and CurveConstants and CurveConstants.ScaleTo100 then
+      sp = try(UnitHealthPercent, unit, true, CurveConstants.ScaleTo100)
+    end
+    local forms = {}
+    if mode == "both" then
+      if ptxt then
+        forms = { { "%d / %d · %s", h, m, ptxt }, { "%d · %s", h, ptxt } }
+      elseif sp ~= nil then
+        forms = { { "%d / %d · %.0f%%", h, m, sp }, { "%d · %.0f%%", h, sp } }
+      end
+    end
+    forms[#forms + 1] = { "%d / %d", h, m }
+    forms[#forms + 1] = { "%d", h }
+    for _, f in ipairs(forms) do
+      if pcall(fs.SetFormattedText, fs, unpack(f)) and Fits() then return end
+    end
+    if pcall(fs.SetFormattedText, fs, "%d", h) then return end
+  end
+  fs:SetText(ptxt or "")
+end
+
+-- 1.4.7: Ressource jeder Klasse (Mana, Wut, Energie, Fokus) statt nur Mana
 local function ReadPower(unit)
   local ptype = plain(try(UnitPowerType, unit))
-  local p, m = try(UnitPower, unit, 0), try(UnitPowerMax, unit, 0)
+  if type(ptype) ~= "number" then ptype = 0 end
+  local p, m = try(UnitPower, unit, ptype), try(UnitPowerMax, unit, ptype)
   return ptype, p, m
+end
+
+local POWER_COLORS = {
+  [0] = { 0.30, 0.55, 1 },    -- Mana
+  [1] = { 0.90, 0.20, 0.20 }, -- Wut
+  [2] = { 1, 0.55, 0.25 },    -- Fokus
+  [3] = { 1, 0.85, 0.15 },    -- Energie
+  [6] = { 0, 0.82, 1 },       -- Runenmacht
+}
+local function PowerColor(ptype)
+  local c = POWER_COLORS[ptype]
+  if c then return c[1], c[2], c[3] end
+  local pc = PowerBarColor and PowerBarColor[ptype]
+  if pc and pc.r then return pc.r, pc.g, pc.b end
+  return 0.30, 0.55, 1
+end
+
+-- Text im Ressourcenbalken: Mana in Prozent, Wut/Energie/Fokus als Wert
+local function SetPowerText(fs, ptype, cur, max, unit)
+  if ptype == 0 then return SetManaText(fs, cur, max, unit) end
+  local pc = plain(cur)
+  if type(pc) == "number" then fs:SetText(tostring(math.floor(pc + 0.5))) return end
+  if cur ~= nil and pcall(fs.SetFormattedText, fs, "%d", cur) then return end
+  fs:SetText("")
 end
 
 local function InRange(unit)
@@ -521,9 +654,9 @@ local testMode = false
 local TEST = {
   { pct = 1.00, mana = 0.80, bless = { key = "wisdom", left = 1500, dur = 3600 }, lh = { disp = { kind = "Disease", icon = "Interface\\Icons\\Spell_Nature_NullifyDisease" }, dispCount = 2 } },
   { pct = 0.24, mana = 0.55, aggro = true, bless = { key = "might", missing = true }, lh = { move = { kind = "Move", icon = "Interface\\Icons\\Spell_Frost_FrostNova", name = IS_DE and "Frostnova" or "Frost Nova" } } },
-  { pct = 0.62, mana = 0.30, bless = { key = "kings", left = 40, dur = 3600 }, lh = { disp = { kind = "Poison", icon = "Interface\\Icons\\Spell_Nature_NullifyPoison" }, dispCount = 1 } },
+  { pct = 0.62, mana = 0.30, ptype = 1, bless = { key = "kings", left = 40, dur = 3600 }, lh = { disp = { kind = "Poison", icon = "Interface\\Icons\\Spell_Nature_NullifyPoison" }, dispCount = 1 } },
   { pct = 0, dead = true, lh = {} },
-  { pct = 0.12, mana = 0.90, far = true, bless = { key = "wisdom", left = 2400, dur = 3600, other = true }, lh = {} },
+  { pct = 0.12, mana = 0.90, ptype = 3, far = true, bless = { key = "wisdom", left = 2400, dur = 3600, other = true }, lh = {} },
 }
 local lhState, lhDirty = {}, {}
 local EMPTY = {}
@@ -631,6 +764,9 @@ local function ScanBless(u)
     end
   end
   if secret and not next(found) then return nil end
+  -- FIX 1.4.7: Im Kampf liefert WoW Forever die Buffs oft gar nicht. Dann
+  -- nicht "fehlt" melden, sondern den letzten lesbaren Stand behalten.
+  if not next(found) and InCombatLockdown() then return nil end
   return found
 end
 
@@ -872,12 +1008,31 @@ local function ScanAura()
     end
   end
   if secret then return nil end
+  -- FIX 1.4.7: im Kampf keine Aura gefunden = vermutlich nur nicht lesbar
+  if InCombatLockdown() then return nil end
   return { active = nil }
+end
+
+-- FIX 1.4.7: Im (Boss-)Kampf liefert WoW Forever oft nur einen Teil der Buffs.
+-- Dann gilt: Was vorher da war, bleibt bis zum gemerkten Ablauf stehen.
+local function MergeBless(old, new, u)
+  if type(new) ~= "table" or type(old) ~= "table" or not InCombatLockdown() then return new end
+  if plain(try(UnitIsDeadOrGhost, u)) then return new end
+  local now = GetTime()
+  for k, e in pairs(old) do
+    if new[k] == nil and (e.ex == nil or e.ex > now) then new[k] = e end
+  end
+  return new
 end
 
 local function UpdateAuraState()
   local ok, res = pcall(ScanAura)
   if not ok then return end
+  -- im Kampf keine Aura gefunden: letzten Stand behalten (ausser nach dem Tod)
+  if res and not res.active and InCombatLockdown() and auraState and auraState.active
+     and not plain(try(UnitIsDeadOrGhost, "player")) then
+    res = nil
+  end
   if res then
     auraState = res
     if res.active and res.active ~= lastAuraActive then HeilHelferDB.auraChoice = res.active end
@@ -1059,7 +1214,7 @@ local function BuildRow(i, unit)
   r.mana = CreateFrame("StatusBar", nil, r)
   r.mana:SetPoint("TOPLEFT", r.hp, "BOTTOMLEFT", 0, -2)
   r.mana:SetPoint("TOPRIGHT", r.hp, "BOTTOMRIGHT", 0, -2)
-  r.mana:SetHeight(3)
+  r.mana:SetHeight(9) -- 1.4.7: dicker, mit Prozent
   r.mana:SetStatusBarTexture(FLAT)
   r.mana:SetStatusBarColor(0.30, 0.55, 1)
   r.mana:SetMinMaxValues(0, 1)
@@ -1067,6 +1222,11 @@ local function BuildRow(i, unit)
   r.manabg = r.mana:CreateTexture(nil, "BACKGROUND")
   r.manabg:SetAllPoints()
   r.manabg:SetColorTexture(0.10, 0.12, 0.18, 0.9)
+  r.manapct = r.mana:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  r.manapct:SetPoint("RIGHT", r.mana, "RIGHT", -4, 0)
+  r.manapct:SetJustifyH("RIGHT")
+  pcall(r.manapct.SetFont, r.manapct, STANDARD_TEXT_FONT, 9, "OUTLINE")
+  r.manapct:SetTextColor(0.85, 0.92, 1)
 
   r.name = r.hp:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   r.name:SetPoint("LEFT", r.hp, "LEFT", 6, 0)
@@ -1489,19 +1649,22 @@ local function DrawRow(r, now, warns)
 
   local dead, offline, ghost, pct, aggro, far
   local mtype, mcur, mmax
+  local hpCur, hpMax
 
   if fake then
     dead, pct, aggro, far = fake.dead, fake.pct, fake.aggro, fake.far
     SetBar(r.hp, pct, 1)
-    mtype, mcur, mmax = 0, fake.mana or 0, 1
+    hpMax = 4500
+    hpCur = math.floor((pct or 0) * hpMax + 0.5)
+    mtype = fake.ptype or 0
+    if mtype == 0 then mcur, mmax = fake.mana or 0, 1 else mcur, mmax = math.floor((fake.mana or 0) * 100), 100 end
     if not cc then cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS.PALADIN end
   else
     offline = plain(try(UnitIsConnected, u)) == false
     ghost = plain(try(UnitIsGhost, u)) and true or false
     dead = ghost or (plain(try(UnitIsDeadOrGhost, u)) and true or false)
-    local h, m
-    h, m, pct = ReadHealth(u)
-    if dead or offline then SetBar(r.hp, 0, 1) else SetBar(r.hp, h, m) end
+    hpCur, hpMax, pct = ReadHealth(u)
+    if dead or offline then SetBar(r.hp, 0, 1) else SetBar(r.hp, hpCur, hpMax) end
     aggro = db.showAggro and HasAggro(u)
     far = db.rangeFade and not InRange(u)
     mtype, mcur, mmax = ReadPower(u)
@@ -1519,20 +1682,19 @@ local function DrawRow(r, now, warns)
       r.hp:SetStatusBarColor(HealthColor(pct))
     end
     r.name:SetTextColor(1, 1, 1)
-    if pct then
-      r.pct:SetText(("%d%%"):format(math.floor(pct * 100 + 0.5)))
-    else
-      r.pct:SetText("")
-    end
+    SetHealthText(r.pct, hpCur, hpMax, pct, not fake and u or nil)
   end
 
-  -- Mana (nur fuer Klassen mit Mana)
-  if db.showMana and mtype == 0 and not dead and not offline then
+  -- Ressource (Mana, Wut, Energie, Fokus) in passender Farbe
+  if db.showMana and mtype ~= nil and not dead and not offline then
     SetBar(r.mana, mcur, mmax)
+    r.mana:SetStatusBarColor(PowerColor(mtype))
     r.mana:SetAlpha(1)
+    if db.manaPct then SetPowerText(r.manapct, mtype, mcur, mmax, not fake and u or nil) else r.manapct:SetText("") end
   else
     r.mana:SetAlpha(0.15)
     SetBar(r.mana, 0, 1)
+    r.manapct:SetText("")
   end
 
   -- Reichweite: blass, wenn zu weit weg (nur Grafik, kein geschuetzter Rahmen)
@@ -1607,7 +1769,7 @@ local function ScanLH(u)
     local ok, res = pcall(ScanBless, u)
     if ok then
       -- im Kampf geheim: letzten lesbaren Stand behalten
-      if res then blessState[u] = res elseif blessState[u] == nil then blessState[u] = false end
+      if res then blessState[u] = MergeBless(blessState[u], res, u) elseif blessState[u] == nil then blessState[u] = false end
     end
   end
   if u == "player" and HeilHelferDB.auraEnabled then UpdateAuraState() end
@@ -1734,7 +1896,7 @@ end
 
 local function BuildOptions()
   opt = CreateFrame("Frame", "HeilHelferOptions", UIParent)
-  opt:SetSize(830, 790)
+  opt:SetSize(830, 818)
   opt:SetPoint("CENTER")
   opt:SetFrameStrata("DIALOG")
   opt:SetMovable(true)
@@ -1841,6 +2003,7 @@ local function BuildOptions()
   Check("showParty", ApplyLayout)
   Check("classColor")
   Check("showMana")
+  Check("manaPct")
   Check("showAggro")
   Check("rangeFade")
   Check("tooltip")
@@ -2039,6 +2202,27 @@ local function BuildOptions()
   binds[#binds + 1] = LangLabel
   y = y - 28
 
+  -- NEU 1.4.7: Lebensanzeige (Prozent / Zahlen / beides)
+  local HPMODES = { "pct", "num", "both" }
+  local hfs = opt:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  hfs:SetPoint("TOPLEFT", cx + 22, y - 5)
+  hfs:SetText(T.HPTEXT)
+  local hb = CreateFrame("Button", nil, opt, "UIPanelButtonTemplate")
+  hb:SetSize(220, 22)
+  hb:SetPoint("TOPLEFT", cx + 130, y)
+  hb:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  local function HpLabel() hb:SetText(T["HPTEXT_" .. (HeilHelferDB.hpText or "pct")] or "?") end
+  hb:SetScript("OnClick", function(_, mouse)
+    local idx = 1
+    for k, v in ipairs(HPMODES) do if v == HeilHelferDB.hpText then idx = k end end
+    idx = idx + ((mouse == "RightButton") and -1 or 1)
+    if idx > #HPMODES then idx = 1 elseif idx < 1 then idx = #HPMODES end
+    HeilHelferDB.hpText = HPMODES[idx]
+    HpLabel()
+  end)
+  binds[#binds + 1] = HpLabel
+  y = y - 28
+
   local test = CreateFrame("Button", nil, opt, "UIPanelButtonTemplate")
   test:SetSize(180, 24)
   test:SetPoint("BOTTOMLEFT", 20, 16)
@@ -2145,6 +2329,7 @@ local function Help()
   Print("/hh reset  – Fenster zurück an die Standardposition")
   Print("Wiederbeleben: Klick auf einen Toten wirkt Erlösung. Knopf „Wiederbeleben“ oder eigene Taste (Tastaturbelegung > Heil-Helfer) belebt den nächsten Toten.")
   Print("/hh lang de  /  en  /  auto  – Sprache wählen (danach /reload)")
+  Print("/hh leben prozent  /  zahlen  /  beides  – Lebensanzeige")
   Print("/hh discord  – Link zu unserem Discord-Server (Hilfe, Bugs & Ideen)")
   Print("/hh neu  – Fenster \"Was ist neu\" anzeigen")
   Print("Klick auf eine Zeile heilt diese Person. Belegung im Menü unter „Maus-Belegung“.")
@@ -2170,6 +2355,31 @@ SlashCmdList.HEILHELFER = function(msg)
     if v == "de" or v == "deutsch" then v = "de" elseif v == "en" or v == "english" or v == "englisch" then v = "en" else v = "auto" end
     HeilHelferDB.lang = v
     Print(T.LANG_RELOAD)
+    return
+  end
+  if cmd == "leben" or cmd == "health" or cmd == "hp" then
+    local v = (arg or ""):lower()
+    if v == "test" or v == "diag" then
+      -- Diagnose: was liefert das Spiel fuer das eigene Leben?
+      local function S(x)
+        if x == nil then return "nil" end
+        local okS, sec = pcall(isSecret, x)
+        if okS and sec then return "GEHEIM" end
+        return tostring(x)
+      end
+      local h, m, pct = ReadHealth("player")
+      Print(("Leben-Diagnose | Kampf=%s | Modus=%s"):format(tostring(InCombatLockdown() and true or false), tostring(HeilHelferDB.hpText)))
+      Print(("UnitHealth=%s  UnitHealthMax=%s  Anteil=%s  UnitHealthPercent=%s"):format(S(h), S(m), S(pct), S(try(UnitHealthPercent, "player"))))
+      Print("CurveConstants.ScaleTo100: " .. tostring(CurveConstants and CurveConstants.ScaleTo100 ~= nil))
+      local r1 = rows and rows[1]
+      if r1 and r1.pct then Print("Text im Balken: " .. S(r1.pct:GetText())) end
+      return
+    end
+    if v == "zahlen" or v == "num" or v == "numbers" or v == "zahl" then v = "num"
+    elseif v == "beides" or v == "both" or v == "alles" then v = "both"
+    else v = "pct" end
+    HeilHelferDB.hpText = v
+    Print(T.HPTEXT_SET:format(T["HPTEXT_" .. v]))
     return
   end
   if cmd == "" or cmd == "menu" or cmd == "menue" then
@@ -2231,10 +2441,12 @@ SlashCmdList.HEILHELFER = function(msg)
       if not a then break end
       any = true
       local t, mv, n = LH.Classify("player", k, a, "HARMFUL")
-      Print(("%d: %s | Art=%s | ID=%s | Bewegung=%s"):format(k, tostring(n or "geheim"), tostring(t or "-"),
-        tostring(plain(a.spellId) or "geheim"), tostring(mv and true or false)))
+      local ic = plain(a.icon)
+      Print(("%d: %s | Art=%s | ID=%s | Symbol=%s | Bewegung=%s"):format(k, tostring(n or "geheim"), tostring(t or "-"),
+        tostring(plain(a.spellId) or "geheim"), tostring(ic or "geheim"), tostring(mv and true or false)))
     end
     if not any then Print(IS_DE and "Keine Debuffs auf dir." or "No debuffs on you.") end
+    Print("Im Kampf: " .. tostring(InCombatLockdown() and true or false))
     Print("Bannzauber: " .. tostring(LH.cache.disp) .. " | Segen der Freiheit gelernt: " .. tostring(LH.cache.freedom))
   elseif cmd == "check" then
     -- Zeigt, ob Forever die Lebenspunkte verraet
@@ -2353,7 +2565,7 @@ HH:SetScript("OnEvent", function(self, event, ...)
     -- Schlachtzugs-Modul starten
     local okR, errR = pcall(ns.Raid.Init, {
       plain = plain, try = try, IS_DE = IS_DE, T = T, SLOTS = SLOTS, ACTION_BY_KEY = ACTION_BY_KEY,
-      ActionName = ActionName, ClickAction = ClickAction, ReadHealth = ReadHealth, HasAggro = HasAggro, InRange = InRange,
+      ActionName = ActionName, ClickAction = ClickAction, ReadHealth = ReadHealth, SetPctText = SetPctText, ReadPower = ReadPower, PowerColor = PowerColor, HasAggro = HasAggro, InRange = InRange,
       HealthColor = HealthColor, bar = bar, ShowError = ShowError,
       SetPending = function() HH.pending = true end,
     })
@@ -2417,6 +2629,8 @@ HH:SetScript("OnEvent", function(self, event, ...)
     end
     if ns.Raid.ready and ns.Raid.GetTest() then pcall(ns.Raid.SetTest, nil) end
   elseif event == "PLAYER_REGEN_ENABLED" then
+    -- FIX 1.4.7: nach dem Kampf Segen und Aura neu lesen
+    for _, r in ipairs(rows) do if r.unit then lhDirty[r.unit] = true end end
     if self.pending then
       self.pending = nil
       pcall(ApplyScale)
