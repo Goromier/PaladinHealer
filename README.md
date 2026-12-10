@@ -104,4 +104,4 @@ Party and raid heal frames for Paladins in WoW: Forever: health and mana bars, c
 
 Autor: Goromier · Lizenz: MIT (siehe `LICENSE`)
 
-Weitere Addons von uns: [BeuteBuch](https://github.com/Goromier/BeuteBuch) · [Paladin Debuffer](https://github.com/Goromier/PaladinDebuffer)
+Weitere Addons von uns: [BeuteBuch](https://github.com/Goromier/BeuteBuch) · [Paladin Debuffer](https://github.com/Goromier/PaladinDebuffer) · [Paladin Seals](https://github.com/Goromier/PaladinSeals) (Siegel-Helfer)
