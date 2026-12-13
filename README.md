@@ -14,6 +14,8 @@ Heile deine Gruppe mit einem Klick – und entferne Gift, Krankheiten und Bewegu
 - **Lebens- und Manabalken** für dich und bis zu 4 Gruppenmitglieder, Namen in Klassenfarbe
 - **Schlachtzug:** Raid-Frames für 10, 25 und 40 Spieler – automatisch oder fest eingestellt
 - **Jede Raid-Gruppe einzeln verschiebbar**, dazu eine eigene **Tank-Gruppe** (Haupttanks und Tank-Rolle)
+- **Eingehende Heilung** im Lebensbalken: hellgrün deine eigene, dunkler die anderer Heiler, dazu als grüne Zahl über dem Namen
+- **Lebensanzeige** in Prozent, Zahlen oder beidem, Ressourcenbalken in Klassenfarbe
 - **Heilen per Mausklick** mit frei belegbaren Maustasten (Links, Rechts, Mitte, mit Umschalt, Strg und Alt)
 - **Warnung bei wenig Leben:** blinkender Streifen, Rahmen, große Warnung in der Bildschirmmitte und Warnton – Schwelle einstellbar
 - **Aggro-Anzeige:** roter Rahmen um die Person mit Aggro
@@ -62,6 +64,7 @@ Für andere Klassen bleibt das Addon inaktiv. Einstellungen werden pro Charakter
 | `/hh test 10` / `25` / `40` | Fake-Schlachtzug anzeigen, um die Gruppen zu platzieren |
 | `/hh sperren` / `/hh entsperren` | Fenster festmachen / verschiebbar machen (`lock` / `unlock`) |
 | `/hh groesse 1.2` | Größe ändern (0.5 bis 2) (`scale`) |
+| `/hh heilung an` / `aus` | Eingehende Heilung ein-/ausschalten – die Zahl mit `/hh heilung zahl an` / `aus` |
 | `/hh check` | Zeigt, ob das Spiel dem Addon die Lebenspunkte der Gruppe verrät |
 | `/hh debuffs` | Zeigt, welche Debuffs auf dir erkannt werden |
 | `/hh liste add Name` | Eigenen Bewegungs-Debuff hinzufügen (`list add`) |
@@ -90,7 +93,7 @@ Bitte im Forum **#bug-reports** auf unserem [Discord](https://discord.gg/uEaAeNw
 
 ## English
 
-Party and raid heal frames for Paladins in WoW: Forever: health and mana bars, click-to-heal with custom mouse bindings, low health warning, aggro and range display, raid frames for 10/25/40 with movable groups and a tank group – plus built-in Purify/Cleanse and Blessing of Freedom icons. Type `/hh` in game. Copy the **`HeilHelfer`** folder into `Interface\AddOns`. Help, bugs & ideas: **[Discord](https://discord.gg/uEaAeNwx8R)** (`/hh discord`).
+Party and raid heal frames for Paladins in WoW: Forever: health and mana bars, incoming heals, click-to-heal with custom mouse bindings, low health warning, aggro and range display, raid frames for 10/25/40 with movable groups and a tank group – plus built-in Purify/Cleanse and Blessing of Freedom icons. Type `/hh` in game. Copy the **`HeilHelfer`** folder into `Interface\AddOns`. Help, bugs & ideas: **[Discord](https://discord.gg/uEaAeNwx8R)** (`/hh discord`).
 
 ## Projekt
 
@@ -104,4 +107,4 @@ Party and raid heal frames for Paladins in WoW: Forever: health and mana bars, c
 
 Autor: Goromier · Lizenz: MIT (siehe `LICENSE`)
 
-Weitere Addons von uns: [BeuteBuch](https://github.com/Goromier/BeuteBuch) · [Paladin Debuffer](https://github.com/Goromier/PaladinDebuffer) · [Paladin Seals](https://github.com/Goromier/PaladinSeals) (Siegel-Helfer)
+Weitere Addons von uns: [Paladin Tank](https://github.com/Goromier/PaladinTank) (Schutz-Helfer) · [Paladin Tank Guide](https://github.com/Goromier/PaladinTankGuide) · [Paladin Seals](https://github.com/Goromier/PaladinSeals) (Siegel-Helfer) · [Paladin Debuffer](https://github.com/Goromier/PaladinDebuffer) · [BeuteBuch](https://github.com/Goromier/BeuteBuch)

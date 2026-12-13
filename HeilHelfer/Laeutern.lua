@@ -355,8 +355,24 @@ local function NormType(t)
 end
 
 local scanTip
-local function TooltipLines(unit, index, filter)
+local function TooltipLines(unit, index, filter, inst)
   local out = {}
+  -- FIX 1.4.8: zuerst ueber die Aura-Kennnummer fragen. Das klappt auch fuer
+  -- Debuffs, die gerade erst auftauchen (UNIT_AURA), wo es noch keinen Index
+  -- gibt. Vorher wurde dort Index 0 gefragt und nie etwas gefunden – so
+  -- wurden neue Debuffs nicht schon beim Auftauchen eingeordnet.
+  if inst and C_TooltipInfo and C_TooltipInfo.GetUnitDebuffByAuraInstanceID then
+    local ok, data = pcall(C_TooltipInfo.GetUnitDebuffByAuraInstanceID, unit, inst, filter)
+    if ok and type(data) == "table" and type(data.lines) == "table" then
+      for _, l in ipairs(data.lines) do
+        local a, b = plain(l.leftText), plain(l.rightText)
+        if type(a) == "string" then out[#out + 1] = a end
+        if type(b) == "string" then out[#out + 1] = b end
+      end
+      if #out > 0 then return out end
+    end
+  end
+  if not index or index < 1 then return out end
   if C_TooltipInfo and C_TooltipInfo.GetUnitDebuff then
     local ok, data = pcall(C_TooltipInfo.GetUnitDebuff, unit, index, filter)
     if ok and type(data) == "table" and type(data.lines) == "table" then
@@ -429,7 +445,8 @@ local function ClassifyRawInner(unit, i, a, filter)
   local c = key and classCache[key]
   if c and c.retry and GetTime() >= c.retry then c = nil end
   if not c then
-    local lines = TooltipLines(unit, i, filter)
+    local inst = plain(a.auraInstanceID)
+    local lines = TooltipLines(unit, i, filter, type(inst) == "number" and inst or nil)
     c = { move = false }
     for _, line in ipairs(lines) do
       if not c.t then c.t = TypeFromLine(line) end

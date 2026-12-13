@@ -172,6 +172,10 @@ local function Decorate(b, secure)
   b.pct:SetShadowColor(0, 0, 0, 0.9)
   b.pct:SetShadowOffset(1, -1)
 
+  -- NEU 1.4.8: eingehende Heilung (Name und Prozent liegen darueber)
+  if A.MakeIncBars then b.inc = A.MakeIncBars(b.hp, { b.name, b.pct }) end
+  if A.AddIncText then A.AddIncText(b.inc, b.hp, 11, 26) end
+
   -- zwei kleine Bann-Symbole uebereinander am rechten Rand
   local LH = ns.LH
   local base = (b:GetName() or ("HeilHelferRaidTile" .. #tiles + 1))
@@ -192,6 +196,7 @@ local function Decorate(b, secure)
 
   if secure then
     b:RegisterForClicks("AnyUp", "AnyDown")
+    if A.NoteClick then b:HookScript("PreClick", A.NoteClick) end
     b:HookScript("OnEnter", function(self)
       if not db().tooltip then return end
       local u = self:GetAttribute("unit")
@@ -330,6 +335,7 @@ local function FakeData(g, i)
   if n % 11 == 3 then d.aggro = true end
   if n % 6 == 2 then d.lh = { disp = { kind = (n % 4 == 0) and "Disease" or "Poison",
     icon = (n % 4 == 0) and "Interface\\Icons\\Spell_Nature_NullifyDisease" or "Interface\\Icons\\Spell_Nature_NullifyPoison" }, dispCount = 1 } end
+  if n % 5 == 1 then d.inc = { all = 0.22, mine = (n % 2 == 0) and 0.12 or 0 } end
   if n % 10 == 7 then d.lh = d.lh or {}; d.lh.move = { kind = "Move", icon = "Interface\\Icons\\Spell_Frost_FrostNova" } end
   return d
 end
@@ -458,8 +464,14 @@ function R.Scan(full)
       local u = b:GetAttribute("unit")
       -- FIX 1.4.1: UNIT_AURA fuer dich kommt als "player", nicht als "raidN"
       local me = rdirty.player and A.plain(A.try(UnitIsUnit, u, "player"))
-      if u and (full or rdirty[u] or me) and db().lhEnabled then
+      -- FIX 1.4.8: Hat die Kachel eine andere Person bekommen (Gruppenwechsel,
+      -- jemand kam dazu oder ging), sofort neu lesen. Vorher stand bis zum
+      -- naechsten Durchlauf (1 s) der Debuff der vorigen Person auf der Kachel.
+      local guid = u and A.plain(A.try(UnitGUID, u)) or nil
+      local moved = u and (b.hhUnit ~= u or b.hhGUID ~= guid)
+      if u and (full or rdirty[u] or me or moved) and db().lhEnabled then
         rdirty[u] = nil
+        b.hhUnit, b.hhGUID = u, guid
         local ok, st = pcall(ns.LH.ScanUnit, u)
         rstate[u] = ok and st or EMPTY
       end
@@ -487,6 +499,7 @@ local function DrawTile(b, now, warns, seen)
   if fake then
     name, cls, dead, pct, aggro = fake.name, fake.class, fake.dead, fake.pct, fake.aggro
     SetBar(b.hp, dead and 0 or pct, 1)
+    if A.DrawInc then pcall(A.DrawInc, b.inc, nil, 1, dead or not fake.inc, fake.inc) end
     mtype, mcur, mmax = 0, fake.mana, 1
     st = fake.lh or EMPTY
   else
@@ -498,6 +511,7 @@ local function DrawTile(b, now, warns, seen)
     local h, m
     h, m, pct = A.ReadHealth(u)
     if dead or offline then SetBar(b.hp, 0, 1) else SetBar(b.hp, h, m) end
+    if A.DrawInc then pcall(A.DrawInc, b.inc, u, m, dead or offline) end
     aggro = d.showAggro and A.HasAggro(u)
     far = d.rangeFade and not A.InRange(u)
     if A.ReadPower then
@@ -540,14 +554,17 @@ local function DrawTile(b, now, warns, seen)
   b.hp:SetAlpha(far and 0.4 or 1)
 
   local low = pct and not dead and not offline and pct * 100 < d.threshold
+  -- FIX 1.4.8: Leben geheim? Dann setzt das Spiel die Sichtbarkeit des Streifens
+  local secretLow = (not pct and not dead and not offline and not fake and A.SecretLowAlpha) and A.SecretLowAlpha(u) or nil
   local r_, g_, b_, a_ = 1, 1, 1, 0.07
-  if low then
+  if low or secretLow ~= nil then
     local pl = 0.55 + 0.45 * math.sin(now * 7)
     b.strip:SetColorTexture(1, 0.78, 0.15, pl)
-    r_, g_, b_, a_ = 1, 0.78, 0.15, 0.7 * pl
+    if low then r_, g_, b_, a_ = 1, 0.78, 0.15, 0.7 * pl end
   else
     b.strip:SetColorTexture(1, 0.78, 0.15, 0)
   end
+  if secretLow == nil or not pcall(b.strip.SetAlpha, b.strip, secretLow) then b.strip:SetAlpha(1) end
   if aggro and not low then r_, g_, b_, a_ = 1, 0.25, 0.25, 0.9 end
   for _, t in ipairs(b.outline) do t:SetColorTexture(r_, g_, b_, a_) end
 
@@ -568,6 +585,15 @@ local function DrawTile(b, now, warns, seen)
   if low then
     warns[#warns + 1] = { key = key .. ":heal", kind = "heal", pct = pct,
       text = A.T.W_HEAL:format(label, math.floor(pct * 100 + 0.5)) .. (far and A.T.FAR or "") }
+  elseif secretLow ~= nil then
+    -- Bei geheimem Leben nur Tanks und du selbst in der grossen Warnung
+    -- (jede Zeile belegt ihren Platz, auch wenn sie unsichtbar ist)
+    local parent = b:GetParent()
+    local isTank = parent and parent.key == "tank"
+    if isTank or A.plain(A.try(UnitIsUnit, u, "player")) then
+      warns[#warns + 1] = { key = key .. ":heal", kind = "heal", secret = secretLow, unit = u,
+        pct = isTank and 1.4 or 1.5, label = label, far = far }
+    end
   end
   local suffix = { far = A.T.FAR, cd = A.T.CD }
   if s1 then warns[#warns + 1] = { key = key .. ":disp", kind = "disp", boss = LH.IsBoss(st.disp), pct = 2, text = A.T.W_DISP:format(label) .. (suffix[s1] or "") } end
@@ -577,13 +603,17 @@ end
 function R.Draw(now, warns)
   if not A then return end
   local seen = {}
+  local firstErr
   -- Tanks zuerst, damit ihre Warnungen vorne stehen
+  -- FIX 1.4.8: Ein Fehler in einer Kachel bricht nicht mehr alle folgenden ab
+  -- (vorher blieben Debuffs und Warnungen dahinter eingefroren).
   for _, b in ipairs(tiles) do
     if b:IsVisible() then
       local ok, err = pcall(DrawTile, b, now, warns, seen)
-      if not ok then error(err, 0) end
+      if not ok and not firstErr then firstErr = err end
     end
   end
+  if firstErr then error(firstErr, 0) end
 end
 
 -- Ist gerade die Raid-Ansicht aktiv? (Warnung zeigt dann nur die dringendsten 3)

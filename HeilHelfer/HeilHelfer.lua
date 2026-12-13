@@ -8,7 +8,7 @@
 local ADDON, ns = ...
 local HH = CreateFrame("Frame", "HeilHelferCore")
 
-local VERSION = "1.4.7"
+local VERSION = "1.4.8"
 local DISCORD = "https://discord.gg/uEaAeNwx8R"
 
 -- Tastaturbelegung (Bindings.xml): naechsten Toten wiederbeleben
@@ -35,6 +35,9 @@ local T_DE = {
   O_showParty = "Gruppenmitglieder anzeigen",
   O_classColor = "Balken in Klassenfarbe (sonst grün bis rot nach Leben)",
   O_showMana = "Ressourcenbalken anzeigen (Mana, Wut, Energie)",
+  O_incHeals = "Eingehende Heilung anzeigen (hell: deine, dunkler: andere Heiler)",
+  O_incText = "Eingehende Heilung zusätzlich als Zahl (+1250)",
+  INC_ON = "Eingehende Heilung: an.", INC_OFF = "Eingehende Heilung: aus.",
   O_manaPct = "Mana in Prozent, Wut/Energie als Wert anzeigen",
   O_showFrame = "Rahmen um die Anzeige",
   O_showTitle = "Titelleiste anzeigen (beim Entsperren immer sichtbar)",
@@ -89,22 +92,14 @@ local T_DE = {
   DISCORD_POPUP = "Discord-Server |cff4fb3ffForever-Addons|r\nHilfe, Bugs & Ideen\n\nLink mit Strg+C kopieren und im Browser öffnen:",
   WN_TITLE = "Was ist neu im Heil-Helfer?", WN_CLOSE = "Schließen", WN_NEVER = "Nicht mehr anzeigen",
   WN_HINT = "Jederzeit wieder öffnen mit /hh neu",
-  WN_TEXT = "|cffffd100Neu in 1.4.7: Leben in Zahlen|r\n"
-    .. "Die Lebensanzeige kann jetzt Prozent, Zahlen (3245 / 4512) oder beides zeigen. Einstellen im Menü unter „Lebensanzeige“ oder mit /hh leben beides. Der Ressourcenbalken ist dicker, zeigt auch Wut (rot), Energie (gelb) und Fokus und dazu Mana in Prozent bzw. Wut/Energie als Wert.\n\n"
-    .. "|cffffd100Behoben|r\n"
-    .. "Segen- und Aura-Anzeige meldeten im Kampf fälschlich „fehlt“, weil das Spiel Buffs im Kampf oft geheim hält. Jetzt bleibt der letzte bekannte Stand stehen (auch im Bosskampf), und nach dem Kampf wird neu geprüft. Debuffs werden zusätzlich an ihrem Symbol wiedererkannt, wenn das Spiel im Kampf Name und ID geheim hält. Die Prozentanzeige funktioniert auch, wenn das Spiel den Wert geheim hält.\n\n"
-    .. "|cffffd100Neu: Aura-Anzeige|r\n"
-    .. "Links in deinem Lebensbalken zeigt ein kleines Symbol deine Aura. Es leuchtet, wenn keine aktiv ist. Linksklick wirkt die gewählte Aura, Rechtsklick wählt eine andere.\n\n"
-    .. "|cffffd100Neu: Segen-Anzeige|r\n"
-    .. "Rechts neben Läutern und Freiheit zeigt ein Symbol den passenden Segen. Es leuchtet, wenn er fehlt oder bald ausläuft. Linksklick wirkt ihn, Umschalt+Linksklick den großen Segen, Rechtsklick wählt einen anderen. Gemerkt wird der Segen, den du zuletzt auf diese Person gewirkt hast.\n\n"
-    .. "|cffffd100Bessere Erkennung von Fesseln|r\n"
-    .. "Mehr Fesseln und Verlangsamungen mit eigenen Namen werden erkannt, z. B. Fest Frieren. Angriffs- und Zauberverlangsamungen (Donnerknall) bekommen kein Freiheit-Symbol mehr. Einmal erkannte Debuffs bleiben erkannt, auch wenn das Spiel sie danach geheim hält.\n\n"
-    .. "|cffffd100Mehr Übersicht|r\n"
-    .. "Boss-Debuffs stehen in der Warnung ganz oben und rot. Bannbare Symbole leuchten wie Zauber-Procs, jede Art hat ihren eigenen Warnton, und die Reichweite wird zuverlässiger erkannt. Deine Liste teilst du mit /hh liste export und /hh liste import.\n\n"
-    .. "|cffffd100Debuff wird nicht erkannt?|r\n"
-    .. "WoW Forever hält Name, ID und Art mancher Debuffs geheim. Trag ihn mit /hh liste add Name (oder Zauber-ID) selbst ein und melde ihn auf unserem Discord in #debuff-liste (/hh discord). Jeder gemeldete Debuff kommt fest ins Addon.\n\n"
-    .. "|cffffd100Hinweis|r\n"
-    .. "Flüche können Paladine nicht entfernen, deshalb werden sie nie angezeigt.",
+  WN_TEXT = "|cffffd100Neu in 1.4.8: Eingehende Heilung|r\n"
+    .. "Wie bei den Blizzard-Raidframes siehst du jetzt im Lebensbalken, wie viel Heilung unterwegs ist: hellgrün deine eigene, dunkler die der anderen Heiler. In der Gruppe und in den Raid-Kacheln. Zusätzlich steht die Heilung als grüne Zahl (+1250) gut sichtbar über dem Namen, bei jeder Größe und Breite. Beides abschaltbar im Menü unter „Anzeige“.\n\n"
+    .. "|cffffd100Behoben: Warnungen fehlten manchmal|r\n"
+    .. "Im Schlachtzug kamen Warnungen für deine eigene Gruppe doppelt und haben dadurch andere Spieler aus der Liste (max. 3) verdrängt. Hält das Spiel im Kampf die Lebenspunkte geheim, blinkt der Rahmen jetzt trotzdem und die Warnung erscheint (ohne Warnton, den kann das Spiel dann nicht auslösen).\n\n"
+    .. "|cffffd100Behoben: Debuffs fehlten manchmal|r\n"
+    .. "Ein Fehler in einer einzigen Raid-Kachel hat alle Kacheln danach eingefroren. Nach Gruppenwechseln wurden Debuffs bis zu 1 Sekunde bei der falschen Person gezeigt. Neue Debuffs werden jetzt schon beim Auftauchen sicher eingeordnet, bevor das Spiel sie im Kampf geheim hält.\n\n"
+    .. "|cffffd100Fehler gefunden?|r\n"
+    .. "Melde ihn auf unserem Discord (/hh discord) oder auf CurseForge in den Kommentaren. Am besten mit der Ausgabe von /hh debuffs.",
 }
 local T_EN = {
   DRAG = "Paladin Healer – drag here  (/hh)", DRAGWARN = "Heal warning – drag here",
@@ -120,6 +115,9 @@ local T_EN = {
   O_showParty = "Show party members",
   O_classColor = "Bars in class color (otherwise green to red by health)",
   O_showMana = "Show power bars (mana, rage, energy)",
+  O_incHeals = "Show incoming heals (light: yours, darker: other healers)",
+  O_incText = "Also show incoming heals as a number (+1250)",
+  INC_ON = "Incoming heals: on.", INC_OFF = "Incoming heals: off.",
   O_manaPct = "Show mana percent and rage/energy value",
   O_showFrame = "Frame around the display",
   O_showTitle = "Show title bar (always visible while unlocked)",
@@ -174,22 +172,14 @@ local T_EN = {
   DISCORD_POPUP = "Discord server |cff4fb3ffForever-Addons|r\nHelp, bugs & ideas\n\nCopy the link with Ctrl+C and open it in your browser:",
   WN_TITLE = "What's new in Paladin Healer?", WN_CLOSE = "Close", WN_NEVER = "Don't show again",
   WN_HINT = "Open it again anytime with /hh new",
-  WN_TEXT = "|cffffd100New in 1.4.7: Health as numbers|r\n"
-    .. "The health text can now show percent, numbers (3245 / 4512) or both. Set it in the menu under \"Health text\" or with /hh health both. The power bar is thicker, also shows rage (red), energy (yellow) and focus, plus mana percent or the rage/energy value.\n\n"
-    .. "|cffffd100Fixed|r\n"
-    .. "The blessing and aura tracker wrongly showed \"missing\" in combat because the game often hides buffs during combat. It now keeps the last known state (also in boss fights) and checks again after combat. Debuffs are also recognized by their icon when the game hides name and ID in combat. The percent text also works when the game hides the value.\n\n"
-    .. "|cffffd100New: Aura icon|r\n"
-    .. "A small icon on the left of your health bar shows your aura and lights up when none is active. Left-click casts the chosen aura, right-click picks another one.\n\n"
-    .. "|cffffd100New: Blessing tracker|r\n"
-    .. "Next to Purify and Freedom, an icon shows the right blessing for each player. It lights up when the blessing is missing or about to expire. Left-click casts it, Shift+left-click the Greater Blessing, right-click picks another one. It remembers what you last cast on that player.\n\n"
-    .. "|cffffd100Better detection of roots and slows|r\n"
-    .. "More roots and slows with unique names are detected now, e.g. Fest Frieren. Attack and casting speed slows (Thunder Clap) no longer show a Freedom icon. Once detected, a debuff stays detected even if the game hides it afterwards.\n\n"
-    .. "|cffffd100Better overview|r\n"
-    .. "Boss debuffs are listed first and in red. Dispellable icons glow like spell procs, each type has its own warning sound, and range is detected more reliably. Share your list with /hh list export and /hh list import.\n\n"
-    .. "|cffffd100A debuff isn't detected?|r\n"
-    .. "WoW Forever keeps the name, ID and type of some debuffs secret. Add it yourself with /hh list add Name (or spell ID) and report it on our Discord in #debuff-liste (/hh discord). Every reported debuff gets built into the addon.\n\n"
-    .. "|cffffd100Note|r\n"
-    .. "Paladins can't remove Curses, so they are never shown.",
+  WN_TEXT = "|cffffd100New in 1.4.8: Incoming heals|r\n"
+    .. "Just like the Blizzard raid frames, the health bar now shows heals on the way: light green for yours, darker for other healers. In the party frames and the raid tiles. The amount is also shown as a green number (+1250) on top of the name, at any size and width. Both can be turned off in the menu under \"Display\".\n\n"
+    .. "|cffffd100Fixed: warnings sometimes missing|r\n"
+    .. "In raids, warnings for your own group showed up twice and pushed other players out of the list (max. 3). When the game hides health values in combat, the border still flashes and the warning still appears (without sound, the game can't trigger it then).\n\n"
+    .. "|cffffd100Fixed: debuffs sometimes missing|r\n"
+    .. "An error in a single raid tile froze all tiles after it. After group changes, debuffs could show on the wrong person for up to a second. New debuffs are now classified the moment they appear, before the game hides them in combat.\n\n"
+    .. "|cffffd100Found a bug?|r\n"
+    .. "Report it on our Discord (/hh discord) or in the CurseForge comments. Ideally include the output of /hh debuffs.",
 }
 
 -- NEU 1.4.4: Sprache waehlbar (Auto / Deutsch / English). Wird beim Login
@@ -262,7 +252,7 @@ local DEFAULTS = {
   showAggro = true, rangeFade = true, tooltip = true,
   warn = true, sound = true, threshold = 35, soundByType = true, procGlow = true,
   showFrame = true, showTitle = true, raidMode = "auto", raidTanks = true,
-  autoRes = true, resButton = true, lang = "auto", blessEnabled = true, auraEnabled = true,
+  autoRes = true, resButton = true, lang = "auto", blessEnabled = true, auraEnabled = true, incHeals = true, incText = true,
   lhEnabled = true, poison = true, disease = true, magic = true, useCleanse = true, move = true, hideEmpty = false,
 }
 
@@ -645,6 +635,333 @@ local function UnitLabel(unit, i)
 end
 
 ------------------------------------------------------------
+-- NEU 1.4.8: Eingehende Heilung (wie die Blizzard-Raidframes)
+-- Zwei Balken direkt rechts an der Lebensfuellung: dunkler alle eingehenden
+-- Heilungen, darueber hell deine eigene. Werte koennen "geheim" sein; das
+-- Spiel darf sie trotzdem in einen Balken schreiben (SetValue), rechnen
+-- muessen wir nicht. Was ueber den vollen Balken hinausgeht, wird abgeschnitten.
+------------------------------------------------------------
+local INC_ALL = { 0.10, 0.75, 0.45, 0.55 }  -- andere Heiler
+local INC_MINE = { 0.45, 1.00, 0.65, 0.85 } -- deine Heilung
+
+local function MakeIncBars(hp, texts)
+  local clip = CreateFrame("Frame", nil, hp)
+  clip:SetAllPoints(hp)
+  clip:SetFrameLevel(hp:GetFrameLevel() + 1)
+  pcall(clip.SetClipsChildren, clip, true)
+  local fill = hp:GetStatusBarTexture()
+  local function NewBar(c)
+    local sb = CreateFrame("StatusBar", nil, clip)
+    sb:SetStatusBarTexture(FLAT)
+    sb:SetStatusBarColor(c[1], c[2], c[3], c[4])
+    sb:SetPoint("TOPLEFT", fill, "TOPRIGHT")
+    sb:SetPoint("BOTTOMLEFT", fill, "BOTTOMRIGHT")
+    sb:SetWidth(math.max(1, hp:GetWidth()))
+    sb:SetMinMaxValues(0, 1)
+    sb:SetValue(0)
+    return sb
+  end
+  local inc = { clip = clip }
+  inc.all = NewBar(INC_ALL)
+  inc.mine = NewBar(INC_MINE)
+  inc.mine:SetFrameLevel(inc.all:GetFrameLevel() + 1)
+  -- Schrift ueber die Vorhersage legen, damit Name und Prozent lesbar bleiben
+  local over = CreateFrame("Frame", nil, hp)
+  over:SetAllPoints(hp)
+  over:SetFrameLevel(hp:GetFrameLevel() + 3)
+  for _, fs in ipairs(texts or {}) do fs:SetParent(over) end
+  inc.over = over
+  clip:Hide()
+  return inc
+end
+
+-- Zahl der eingehenden Heilung: eigene Ebene ganz oben (ueber Name, Prozent
+-- und Aura-Symbol), mittig im Lebensbalken, ohne Breitenbegrenzung. So bleibt
+-- sie bei jeder Breite und Groesse voll lesbar und wird nie abgeschnitten.
+local function AddIncText(inc, hp, size, rightPad)
+  if not inc then return end
+  local top = CreateFrame("Frame", nil, hp)
+  top:SetAllPoints(hp)
+  top:SetFrameLevel(hp:GetFrameLevel() + 7)
+  local fs = top:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  -- rechts neben dem Lebenstext, damit der Name lesbar bleibt
+  fs:SetPoint("RIGHT", hp, "RIGHT", -(rightPad or 40), 0)
+  fs:SetJustifyH("RIGHT")
+  pcall(fs.SetWordWrap, fs, false)
+  pcall(fs.SetFont, fs, STANDARD_TEXT_FONT, size or 12, "THICKOUTLINE")
+  fs:SetTextColor(0.55, 1, 0.55)
+  fs:SetShadowColor(0, 0, 0, 1)
+  fs:SetShadowOffset(1, -1)
+  fs:SetText("")
+  inc.top, inc.text = top, fs
+end
+
+-- unit: echte Einheit; fake: { all = 0..1, mine = 0..1 } im Testmodus
+------------------------------------------------------------
+-- NEU 1.4.8: Eigene Vorhersage fuer deine Heilzauber.
+-- Liefert WoW Forever ueber UnitGetIncomingHeals nichts (oder nur geheime
+-- Werte), rechnet das Addon deine laufende Heilung selbst aus: Zauber und
+-- Ziel beim Zauberbeginn merken, Menge aus der Zauberbeschreibung (oder
+-- Tabelle) plus Heilbonus. Andere Heiler kann nur das Spiel liefern.
+------------------------------------------------------------
+local HEAL_SPELLS = {
+  -- Heiliges Licht: Rang -> mittlere Grundheilung, Koeffizient 2,5 s / 3,5
+  [635] = { 46, 0.714 }, [639] = { 88, 0.714 }, [647] = { 181, 0.714 }, [1026] = { 358, 0.714 },
+  [1042] = { 554, 0.714 }, [3472] = { 758, 0.714 }, [10328] = { 1071, 0.714 }, [10329] = { 1381, 0.714 },
+  [25292] = { 1680, 0.714 },
+  -- Lichtblitz: 1,5 s / 3,5
+  [19750] = { 72, 0.429 }, [19939] = { 110, 0.429 }, [19940] = { 162, 0.429 }, [19941] = { 218, 0.429 },
+  [19942] = { 294, 0.429 }, [19943] = { 368, 0.429 },
+}
+local HEAL_NAMES -- Zaubername -> Koeffizient (falls Forever andere IDs nutzt)
+local function HealNames()
+  if HEAL_NAMES then return HEAL_NAMES end
+  local t = {}
+  local hl, fl = SpellNameByID(635), SpellNameByID(19750)
+  if hl then t[hl] = 0.714 end
+  if fl then t[fl] = 0.429 end
+  HEAL_NAMES = t
+  return t
+end
+
+local descCache = {}
+local function DescAmount(id)
+  if descCache[id] ~= nil then return descCache[id] or nil end
+  local d = plain(try(CS.GetSpellDescription, id))
+  if type(d) ~= "string" then d = plain(try(GetSpellDescription, id)) end
+  if type(d) ~= "string" or d == "" then return nil end
+  local function num(x) return tonumber((x:gsub("[%.,]", ""))) end
+  local a, b = d:match("(%d[%d%.,]*)%s+bis%s+(%d[%d%.,]*)")
+  if not a then a, b = d:match("(%d[%d%.,]*)%s+to%s+(%d[%d%.,]*)") end
+  local v
+  if a and b and num(a) and num(b) then v = (num(a) + num(b)) / 2 end
+  descCache[id] = v or false
+  return v
+end
+
+-- Gelernte echte Heilwerte (ohne kritische Treffer), pro Zauber-ID
+local function Learned()
+  local db = HeilHelferDB
+  if type(db) ~= "table" then return nil end
+  if type(db.healLearn) ~= "table" then db.healLearn = {} end
+  return db.healLearn
+end
+
+local lastAmountSrc = "-"
+local function OwnHealAmount(id, name)
+  local e = id and HEAL_SPELLS[id]
+  local coef = e and e[2] or (name and HealNames()[name])
+  if not coef then return nil end
+  -- 1. echte Heilung aus dem Kampflog (lernt mit jedem Zauber nach)
+  local L = Learned()
+  local lv = L and ((id and L[id]) or (name and L[name]))
+  if type(lv) == "number" and lv > 0 then lastAmountSrc = "gelernt"; return math.floor(lv + 0.5) end
+  -- 2. Zauberbeschreibung: enthaelt in WoW Forever den Heilbonus schon
+  --    (FIX: vorher wurde er doppelt gerechnet, z. B. +325 statt 278)
+  local d = id and DescAmount(id)
+  if d then lastAmountSrc = "Tooltip"; return math.floor(d + 0.5) end
+  -- 3. Tabelle mit Grundwerten plus Heilbonus
+  if not (e and e[1]) then return nil end
+  local bonus = plain(try(GetSpellBonusHealing))
+  if type(bonus) ~= "number" then bonus = 0 end
+  lastAmountSrc = "Tabelle"
+  return math.floor(e[1] + bonus * coef + 0.5)
+end
+
+-- NEU: zuletzt von dir geheilte Menge je Ziel (fuer die Anzeige nach dem Wirken)
+local HEAL_SHOW = 1 -- Sekunden
+local myCast        -- { unit, guid, name, amount, ends }
+local recentHeal = {} -- destGUID -> { amount, crit, t }
+local clogSeen = false -- liefert das Kampflog lesbare Werte?
+local function RecentHealFor(unit)
+  local g = plain(try(UnitGUID, unit))
+  local h = g and recentHeal[g]
+  if h and GetTime() - h.t <= HEAL_SHOW then return h end
+  return nil
+end
+
+-- FIX: Das Kampflog (COMBAT_LOG_EVENT_UNFILTERED) ist in WoW Forever der
+-- Blizzard-UI vorbehalten und loeste "HeilHelfer wurde geblockt" aus.
+-- Stattdessen UNIT_COMBAT: meldet jede Heilung auf einer Einheit mit Menge
+-- (geheim, darf aber angezeigt werden). Gezeigt wird nur, was kurz nach dem
+-- Ende deines Zaubers auf deinem Ziel ankommt.
+local lastOwn -- { unit, guid, t } – Ziel deines zuletzt beendeten Heilzaubers
+local combatSeen, combatMatched, combatLast = 0, 0, "-"
+local function NoteUnitCombat(unit, ev, flag, amount)
+  if plain(ev) ~= "HEAL" or amount == nil or type(unit) ~= "string" then return end
+  combatSeen = combatSeen + 1
+  combatLast = unit .. (plain(flag) == "CRITICAL" and " (kritisch)" or "")
+  local now = GetTime()
+  local c = (myCast and now >= myCast.ends - 1) and myCast or (lastOwn and now - lastOwn.t <= 1 and lastOwn) or nil
+  if not c then return end
+  local same = plain(try(UnitIsUnit, unit, c.unit))
+  local g = plain(try(UnitGUID, unit))
+  if not same and not (g and c.guid and g == c.guid) then return end
+  clogSeen = true
+  combatMatched = combatMatched + 1
+  if g then recentHeal[g] = { amount = amount, crit = plain(flag) == "CRITICAL", t = now } end
+  lastOwn = nil
+end
+
+local lastClick     -- { unit, t } – zuletzt angeklickte Zeile/Kachel
+local sentTarget    -- Zielname aus UNIT_SPELLCAST_SENT
+
+local function NoteClick(self)
+  local u = self and (self.GetAttribute and self:GetAttribute("unit")) or nil
+  u = u or (self and self.unit)
+  if type(u) == "string" then lastClick = { unit = u, t = GetTime() } end
+end
+
+local function FindUnitByName(n)
+  if type(n) ~= "string" or n == "" then return nil end
+  n = n:match("^([^%-]+)") or n
+  local list = { "player", "target", "party1", "party2", "party3", "party4" }
+  for k = 1, 40 do list[#list + 1] = "raid" .. k end
+  for _, u in ipairs(list) do
+    local un = plain(try(UnitName, u))
+    if un == n then return u end
+  end
+  return nil
+end
+
+local function OwnCastStart()
+  local name, _, _, _, endMs, _, _, _, id = try(UnitCastingInfo, "player")
+  name, endMs, id = plain(name), plain(endMs), plain(id)
+  if type(name) ~= "string" then myCast = nil return end
+  local amount = OwnHealAmount(type(id) == "number" and id or nil, name)
+  if not amount then myCast = nil return end
+  local now = GetTime()
+  local u
+  if lastClick and now - lastClick.t < 1 then u = lastClick.unit end
+  if not u and sentTarget then u = FindUnitByName(sentTarget) end
+  if not u and plain(try(UnitExists, "target")) and plain(try(UnitCanAssist, "player", "target")) then u = "target" end
+  u = u or "player"
+  myCast = { unit = u, guid = plain(try(UnitGUID, u)), name = plain(try(UnitName, u)), amount = amount,
+    ends = (type(endMs) == "number" and endMs / 1000 or now + 3.5) + 0.3 }
+  lastClick, sentTarget = nil, nil
+end
+
+-- Deine laufende Heilung auf diese Einheit (Zahl) oder nil
+local function OwnHealFor(unit)
+  local c = myCast
+  if not c or not unit then return nil end
+  if GetTime() > c.ends then myCast = nil return nil end
+  if plain(try(UnitIsUnit, unit, c.unit)) then return c.amount end
+  local g = plain(try(UnitGUID, unit))
+  if g and c.guid and g == c.guid then return c.amount end
+  return nil
+end
+
+-- NEU 1.4.8: eingehende Heilung als Zahl (+1250). Nur wenn das Spiel den Wert
+-- lesbar liefert: Bei geheimen Werten kann das Addon nicht erkennen, ob 0
+-- ankommt, dann bleibt es beim Balken.
+local function SetIncText(inc, all, fake, own, unit)
+  local fs = inc and inc.text
+  if not fs then return end
+  local v = plain(all)
+  if type(v) ~= "number" then v = nil end
+  if fake and v then v = v * 4500 end
+  if (v == nil or (type(v) == "number" and v < 1)) and own then v = own end
+  local on = HeilHelferDB and HeilHelferDB.incHeals and HeilHelferDB.incText
+  -- Auf Wunsch: keine Schaetzung als Zahl, nur der echte Wert nach dem Treffer
+  -- (im Testmodus weiter Beispielzahlen)
+  if on and fake and type(v) == "number" and v >= 1 then
+    fs:SetTextColor(0.55, 1, 0.55)
+    -- "~" = Schaetzung waehrend des Zauberns (Heilungen wuerfeln, dazu Krits)
+    fs:SetText(((own and not fake) and "~+" or "+") .. ShortNum(v))
+    return
+  end
+  -- NEU: nach dem Wirken die tatsaechlich geheilte Menge kurz zeigen (gruen)
+  local h = on and unit and RecentHealFor(unit)
+  if h then
+    fs:SetTextColor(0.55, 1, 0.55)
+    local pa = plain(h.amount)
+    if type(pa) == "number" then
+      fs:SetText("+" .. ShortNum(pa) .. (h.crit and "!" or ""))
+    elseif not pcall(fs.SetFormattedText, fs, h.crit and "+%d!" or "+%d", h.amount) then
+      fs:SetText("")
+    end
+    return
+  end
+  fs:SetText("")
+end
+
+local function DrawInc(inc, unit, maxHp, hide, fake)
+  if not inc then return end
+  if hide or not (HeilHelferDB and HeilHelferDB.incHeals) then inc.clip:Hide(); SetIncText(inc, nil, nil, nil, (not hide) and unit or nil) return end
+  local all, mine, max
+  if fake then
+    all, mine, max = fake.all, fake.mine, 1
+  elseif unit then
+    if UnitGetIncomingHeals then
+      all = try(UnitGetIncomingHeals, unit)
+      mine = try(UnitGetIncomingHeals, unit, "player")
+    end
+    max = maxHp
+  end
+  -- eigene Vorhersage einsetzen, wenn das Spiel fuer dich nichts Lesbares meldet
+  -- FIX: WoW Forever liefert die Werte geheim ("GEHEIM"). Dann weiss das Addon
+  -- nicht, ob fuer dich etwas gemeldet wird; die eigene Rechnung hat Vorrang.
+  -- Der Balken fuer alle Heiler bleibt beim (geheimen) Wert des Spiels.
+  -- Eigene Schaetzung abgeschaltet (Wunsch: nur echte Werte). Die Zauber
+  -- werden weiter verfolgt, um die echte Heilung dem Ziel zuzuordnen.
+  local own = nil
+  if own then
+    local pm, pa = plain(mine), plain(all)
+    if type(pm) ~= "number" or pm < 1 then
+      mine = own
+      if all == nil or (type(pa) == "number" and pa < 1) then all = own
+      elseif type(pa) == "number" then all = pa + own end
+    end
+  end
+  SetIncText(inc, all, fake, own, (not fake) and unit or nil)
+  if all == nil and mine == nil then inc.clip:Hide() return end
+  local w = inc.clip:GetWidth()
+  for _, sb in ipairs({ inc.all, inc.mine }) do
+    if type(w) == "number" and w > 0 then sb:SetWidth(w) end
+    if max == nil or not pcall(sb.SetMinMaxValues, sb, 0, max) then sb:SetMinMaxValues(0, 1) end
+  end
+  if all == nil or not pcall(inc.all.SetValue, inc.all, all) then inc.all:SetValue(0) end
+  if mine == nil or not pcall(inc.mine.SetValue, inc.mine, mine) then inc.mine:SetValue(0) end
+  inc.clip:Show()
+end
+
+------------------------------------------------------------
+-- NEU 1.4.8: Wenig Leben erkennen, auch wenn das Spiel die Werte geheim haelt.
+-- Eine Stufen-Kurve macht aus dem (geheimen) Prozentwert 1 (= unter der
+-- Schwelle) oder 0. Das Ergebnis bleibt geheim, darf aber als Deckkraft
+-- (SetAlpha) benutzt werden: Rahmen und Warnzeile erscheinen dann nur bei
+-- wenig Leben, ohne dass das Addon den Wert kennen muss.
+------------------------------------------------------------
+local lowCurve, lowCurveThr
+local function LowCurve()
+  local thr = ((HeilHelferDB and HeilHelferDB.threshold) or 35) / 100
+  if lowCurve and lowCurveThr == thr then return lowCurve end
+  if not (C_CurveUtil and C_CurveUtil.CreateCurve) then return nil end
+  local ok, c = pcall(C_CurveUtil.CreateCurve)
+  if not ok or not c then return nil end
+  -- linear mit sehr steiler Kante = Stufe, egal wie das Spiel "Step" auslegt
+  local ok2 = pcall(function()
+    if c.SetType and Enum and Enum.LuaCurveType then c:SetType(Enum.LuaCurveType.Linear) end
+    c:AddPoint(0, 1)
+    c:AddPoint(math.max(0, thr - 0.001), 1)
+    c:AddPoint(thr, 0)
+    c:AddPoint(1, 0)
+  end)
+  if not ok2 then return nil end
+  lowCurve, lowCurveThr = c, thr
+  return c
+end
+
+-- Liefert eine (evtl. geheime) Deckkraft 0/1 oder nil, wenn es nicht geht
+local function SecretLowAlpha(unit)
+  if not unit or not UnitHealthPercent then return nil end
+  local c = LowCurve()
+  if not c then return nil end
+  return try(UnitHealthPercent, unit, true, c)
+end
+
+------------------------------------------------------------
 -- Fenster bauen
 ------------------------------------------------------------
 local bar, handle, warnFrame, resBtn
@@ -652,13 +969,14 @@ local rows = {}
 local testMode = false
 
 local TEST = {
-  { pct = 1.00, mana = 0.80, bless = { key = "wisdom", left = 1500, dur = 3600 }, lh = { disp = { kind = "Disease", icon = "Interface\\Icons\\Spell_Nature_NullifyDisease" }, dispCount = 2 } },
-  { pct = 0.24, mana = 0.55, aggro = true, bless = { key = "might", missing = true }, lh = { move = { kind = "Move", icon = "Interface\\Icons\\Spell_Frost_FrostNova", name = IS_DE and "Frostnova" or "Frost Nova" } } },
-  { pct = 0.62, mana = 0.30, ptype = 1, bless = { key = "kings", left = 40, dur = 3600 }, lh = { disp = { kind = "Poison", icon = "Interface\\Icons\\Spell_Nature_NullifyPoison" }, dispCount = 1 } },
+  { pct = 0.70, mana = 0.80, inc = { all = 0.22, mine = 0.12 }, bless = { key = "wisdom", left = 1500, dur = 3600 }, lh = { disp = { kind = "Disease", icon = "Interface\\Icons\\Spell_Nature_NullifyDisease" }, dispCount = 2 } },
+  { pct = 0.24, mana = 0.55, aggro = true, inc = { all = 0.30, mine = 0.18 }, bless = { key = "might", missing = true }, lh = { move = { kind = "Move", icon = "Interface\\Icons\\Spell_Frost_FrostNova", name = IS_DE and "Frostnova" or "Frost Nova" } } },
+  { pct = 0.62, mana = 0.30, ptype = 1, inc = { all = 0.15, mine = 0.15 }, bless = { key = "kings", left = 40, dur = 3600 }, lh = { disp = { kind = "Poison", icon = "Interface\\Icons\\Spell_Nature_NullifyPoison" }, dispCount = 1 } },
   { pct = 0, dead = true, lh = {} },
-  { pct = 0.12, mana = 0.90, ptype = 3, far = true, bless = { key = "wisdom", left = 2400, dur = 3600, other = true }, lh = {} },
+  { pct = 0.12, mana = 0.90, ptype = 3, far = true, inc = { all = 0.25, mine = 0 }, bless = { key = "wisdom", left = 2400, dur = 3600, other = true }, lh = {} },
 }
 local lhState, lhDirty = {}, {}
+local lhErr -- letzter Fehler beim Debuff-Lesen (fuer /hh debuffs)
 local EMPTY = {}
 
 local function SavePos(frame, key)
@@ -1242,6 +1560,10 @@ local function BuildRow(i, unit)
   r.pct:SetShadowColor(0, 0, 0, 0.9)
   r.pct:SetShadowOffset(1, -1)
   r.name:SetPoint("RIGHT", r.pct, "LEFT", -4, 0)
+  -- NEU 1.4.8: eingehende Heilung (Name und Prozent liegen darueber)
+  r.inc = MakeIncBars(r.hp, { r.name, r.pct })
+  -- Zahl der eingehenden Heilung: hervorgehoben ueber dem Namen
+  AddIncText(r.inc, r.hp, 13, 44)
 
   -- Läutern-Modul: zwei klickbare Symbole rechts neben dem Balken
   local LH = ns.LH
@@ -1271,9 +1593,11 @@ local function BuildRow(i, unit)
   if unit == "player" then
     r.aura = MakeAuraIcon(r)
     r.aura:SetPoint("LEFT", r.hp, "LEFT", 3, 0)
+    r.aura:SetFrameLevel(r.hp:GetFrameLevel() + 5) -- ueber der Heilungs-Vorhersage
   end
   r.bless:SetSize(isz, isz)
 
+  r:HookScript("PreClick", NoteClick) -- NEU 1.4.8: Ziel fuer die eigene Heil-Vorhersage
   r:HookScript("OnEnter", ShowRowTip)
   r:HookScript("OnLeave", function() GameTooltip:Hide() end)
   return r
@@ -1630,7 +1954,11 @@ end
 
 -- Zeichnet eine Zeile und haengt Warnungen {key, pct, text} an "warns" an
 local function DrawRow(r, now, warns)
-  if not r:IsShown() then return end
+  -- FIX 1.4.8: IsVisible statt IsShown. Im Schlachtzug ist die Gruppenanzeige
+  -- ausgeblendet, die Zeilen selbst aber noch "shown". Dadurch kamen die
+  -- Warnungen fuer die eigene Gruppe doppelt (Zeile + Raid-Kachel) und haben
+  -- andere Spieler aus der Warnung (max. 3 Zeilen) verdraengt.
+  if not r:IsVisible() then return end
   local db = HeilHelferDB
   local u, i = r.unit, r.index
   local fake = testMode and TEST[i] or nil
@@ -1654,6 +1982,7 @@ local function DrawRow(r, now, warns)
   if fake then
     dead, pct, aggro, far = fake.dead, fake.pct, fake.aggro, fake.far
     SetBar(r.hp, pct, 1)
+    pcall(DrawInc, r.inc, nil, 1, dead or not fake.inc, fake.inc)
     hpMax = 4500
     hpCur = math.floor((pct or 0) * hpMax + 0.5)
     mtype = fake.ptype or 0
@@ -1665,6 +1994,7 @@ local function DrawRow(r, now, warns)
     dead = ghost or (plain(try(UnitIsDeadOrGhost, u)) and true or false)
     hpCur, hpMax, pct = ReadHealth(u)
     if dead or offline then SetBar(r.hp, 0, 1) else SetBar(r.hp, hpCur, hpMax) end
+    pcall(DrawInc, r.inc, u, hpMax, dead or offline)
     aggro = db.showAggro and HasAggro(u)
     far = db.rangeFade and not InRange(u)
     mtype, mcur, mmax = ReadPower(u)
@@ -1704,19 +2034,25 @@ local function DrawRow(r, now, warns)
 
   -- Rahmen: wenig Leben blinkt gelb, Aggro rot
   local low = pct and not dead and not offline and pct * 100 < db.threshold
+  -- FIX 1.4.8: Leben geheim (WoW Forever im Kampf)? Dann entscheidet das Spiel
+  -- ueber die Kurve, ob der Streifen und die Warnzeile sichtbar sind.
+  local secretLow = (exists and not pct and not dead and not offline and not fake) and SecretLowAlpha(u) or nil
   local or_, og, ob, oa = 1, 1, 1, 0.06
-  if low then
+  if low or secretLow ~= nil then
     local p = 0.55 + 0.45 * math.sin(now * 7)
     r.strip:SetColorTexture(1, 0.78, 0.15, p)
-    or_, og, ob, oa = 1, 0.78, 0.15, 0.7 * p
+    if low then or_, og, ob, oa = 1, 0.78, 0.15, 0.7 * p end
   else
     r.strip:SetColorTexture(1, 0.78, 0.15, 0)
   end
+  if secretLow == nil or not pcall(r.strip.SetAlpha, r.strip, secretLow) then r.strip:SetAlpha(1) end
   if aggro and not low then or_, og, ob, oa = 1, 0.25, 0.25, 0.9 end
   for _, t in ipairs(r.outline) do t:SetColorTexture(or_, og, ob, oa) end
 
   if low then
     warns[#warns + 1] = { key = u .. ":heal", kind = "heal", pct = pct, text = T.W_HEAL:format(label, math.floor(pct * 100 + 0.5)) .. (far and T.FAR or "") }
+  elseif secretLow ~= nil then
+    warns[#warns + 1] = { key = u .. ":heal", kind = "heal", secret = secretLow, unit = u, pct = 1.5, label = label, far = far }
   end
 
   -- Läutern-Modul
@@ -1773,7 +2109,15 @@ local function ScanLH(u)
     end
   end
   if u == "player" and HeilHelferDB.auraEnabled then UpdateAuraState() end
-  if HeilHelferDB.lhEnabled then lhState[u] = ns.LH.ScanUnit(u) else lhState[u] = EMPTY end
+  -- FIX 1.4.8: Fehler beim Lesen liess vorher den alten Stand stehen
+  -- (Debuff blieb nach dem Bannen sichtbar bzw. neue kamen nicht dazu)
+  if HeilHelferDB.lhEnabled then
+    local ok, st = pcall(ns.LH.ScanUnit, u)
+    lhState[u] = ok and st or EMPTY
+    if not ok then lhErr = tostring(st) end
+  else
+    lhState[u] = EMPTY
+  end
 end
 
 
@@ -1788,6 +2132,42 @@ local function PlayWarnSound(kinds, byType)
     end
   end
   if id then pcall(PlaySound, id) end
+end
+
+-- NEU 1.4.8: Zeilen fuer "wenig Leben", wenn das Spiel das Leben geheim haelt
+local SECRET_LINES = 5
+local function SecretLine(k)
+  warnFrame.sec = warnFrame.sec or {}
+  local fs = warnFrame.sec[k]
+  if fs then return fs end
+  fs = warnFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  pcall(fs.SetFont, fs, STANDARD_TEXT_FONT, 18, "OUTLINE")
+  fs:SetTextColor(1, 0.85, 0.2)
+  if k == 1 then
+    fs:SetPoint("TOP", warnFrame.text, "BOTTOM", 0, -2)
+  else
+    fs:SetPoint("TOP", warnFrame.sec[k - 1], "BOTTOM", 0, -1)
+  end
+  warnFrame.sec[k] = fs
+  return fs
+end
+
+local function DrawSecretWarns(list)
+  local n = math.min(SECRET_LINES, #list)
+  for k = 1, n do
+    local w, fs = list[k], SecretLine(k)
+    local label = tostring(w.label or "?"):gsub("%%", "%%%%")
+    local fmt = T.W_HEAL:gsub("%%s", function() return label end)
+    local suffix = (w.far and T.FAR or ""):gsub("%%", "%%%%")
+    local sp = CurveConstants and CurveConstants.ScaleTo100 and try(UnitHealthPercent, w.unit, true, CurveConstants.ScaleTo100)
+    local ok = sp ~= nil and pcall(fs.SetFormattedText, fs, fmt:gsub("%%d", "%%.0f") .. suffix, sp)
+    if not ok then fs:SetText((T.W_HEAL:gsub("%s*%%d%%%%", "")):format(w.label or "?") .. (w.far and T.FAR or "")) end
+    if not pcall(fs.SetAlpha, fs, w.secret) then fs:SetAlpha(0) end
+    fs:Show()
+  end
+  if warnFrame.sec then
+    for k = n + 1, #warnFrame.sec do warnFrame.sec[k]:Hide() end
+  end
 end
 
 local function Redraw()
@@ -1809,18 +2189,26 @@ local function Redraw()
   table.sort(warns, function(x, y) return x.pct < y.pct end)
 
   local db = HeilHelferDB
-  if db.warn and #warns > 0 then
+  -- FIX 1.4.8: Warnungen mit geheimem Leben bekommen eigene Zeilen, deren
+  -- Sichtbarkeit das Spiel selbst setzt (siehe SecretLowAlpha)
+  local plainW, secretW = {}, {}
+  for _, w in ipairs(warns) do
+    if w.secret ~= nil then secretW[#secretW + 1] = w else plainW[#plainW + 1] = w end
+  end
+  if db.warn and #plainW > 0 then
     local lines = {}
-    for k = 1, math.min(3, #warns) do lines[k] = warns[k].text end
-    if #warns > 3 then lines[4] = "+" .. (#warns - 3) end
+    for k = 1, math.min(3, #plainW) do lines[k] = plainW[k].text end
+    if #plainW > 3 then lines[4] = "+" .. (#plainW - 3) end
     warnFrame.text:SetText(table.concat(lines, "\n"))
     warnFrame.text:SetAlpha(0.7 + 0.3 * math.sin(now * 6))
   else
     warnFrame.text:SetText("")
   end
+  pcall(DrawSecretWarns, db.warn and secretW or EMPTY)
 
+  -- Warnton nur fuer lesbare Warnungen (bei geheimen weiss das Addon nicht, ob sie zu sehen sind)
   local keys, isNew, kinds = {}, false, {}
-  for _, w in ipairs(warns) do
+  for _, w in ipairs(plainW) do
     keys[w.key] = true
     if not lastKeys[w.key] then isNew = true; kinds[w.kind or "heal"] = true end
   end
@@ -1896,7 +2284,7 @@ end
 
 local function BuildOptions()
   opt = CreateFrame("Frame", "HeilHelferOptions", UIParent)
-  opt:SetSize(830, 818)
+  opt:SetSize(830, 866)
   opt:SetPoint("CENTER")
   opt:SetFrameStrata("DIALOG")
   opt:SetMovable(true)
@@ -2003,6 +2391,8 @@ local function BuildOptions()
   Check("showParty", ApplyLayout)
   Check("classColor")
   Check("showMana")
+  Check("incHeals")
+  Check("incText")
   Check("manaPct")
   Check("showAggro")
   Check("rangeFade")
@@ -2330,6 +2720,9 @@ local function Help()
   Print("Wiederbeleben: Klick auf einen Toten wirkt Erlösung. Knopf „Wiederbeleben“ oder eigene Taste (Tastaturbelegung > Heil-Helfer) belebt den nächsten Toten.")
   Print("/hh lang de  /  en  /  auto  – Sprache wählen (danach /reload)")
   Print("/hh leben prozent  /  zahlen  /  beides  – Lebensanzeige")
+  Print("/hh heilung an  /  aus  – eingehende Heilung im Lebensbalken (hell: deine, dunkler: andere Heiler)")
+  Print("/hh heilung zahl an  /  aus  – eingehende Heilung zusätzlich als Zahl (+1250)")
+  Print("/hh heilung test  – zeigt, was das Spiel an eingehender Heilung meldet")
   Print("/hh discord  – Link zu unserem Discord-Server (Hilfe, Bugs & Ideen)")
   Print("/hh neu  – Fenster \"Was ist neu\" anzeigen")
   Print("Klick auf eine Zeile heilt diese Person. Belegung im Menü unter „Maus-Belegung“.")
@@ -2355,6 +2748,50 @@ SlashCmdList.HEILHELFER = function(msg)
     if v == "de" or v == "deutsch" then v = "de" elseif v == "en" or v == "english" or v == "englisch" then v = "en" else v = "auto" end
     HeilHelferDB.lang = v
     Print(T.LANG_RELOAD)
+    return
+  end
+  -- NEU 1.4.8: eingehende Heilung an/aus und Diagnose
+  if cmd == "heilung" or cmd == "incoming" or cmd == "inc" or cmd == "heals" then
+    local v = (arg or ""):lower()
+    if v == "test" or v == "diag" then
+      local function S(x)
+        if x == nil then return "nil" end
+        local okS, sec = pcall(isSecret, x)
+        if okS and sec then return "GEHEIM" end
+        return tostring(x)
+      end
+      Print("UnitGetIncomingHeals vorhanden: " .. tostring(UnitGetIncomingHeals ~= nil) .. " | Anzeige an: " .. tostring(HeilHelferDB.incHeals))
+      for i, u in ipairs(UNITS) do
+        if plain(UnitExists(u)) then
+          local r = rows[i]
+          local vis = r and r.inc and r.inc.clip:IsVisible() and true or false
+          local h, m, pct = ReadHealth(u)
+          Print(("%s: alle=%s  deine=%s  Leben=%s  Balken sichtbar=%s  Zeile sichtbar=%s"):format(UnitLabel(u, i),
+            S(try(UnitGetIncomingHeals, u)), S(try(UnitGetIncomingHeals, u, "player")),
+            pct and ("%d%%"):format(math.floor(pct * 100 + 0.5)) or "geheim", tostring(vis), tostring(r and r:IsVisible() and true or false)))
+        end
+      end
+      local c = myCast
+      Print("Eigene Vorhersage: " .. (c and ("%s +%d (Quelle: %s)"):format(tostring(c.name or c.unit), c.amount, lastAmountSrc) or "keine (nur während Heiliges Licht / Lichtblitz gewirkt wird)"))
+      Print("Tatsächliche Heilung erkannt: " .. (clogSeen and "ja" or "noch nicht (einmal heilen, dann erneut prüfen)")
+        .. (" | Heil-Ereignisse gesehen: %d, davon deine: %d, letztes auf: %s"):format(combatSeen, combatMatched, combatLast))
+      Print("Tipp: Bei vollem Leben ist die Vorhersage unsichtbar (wie bei Blizzard). Zum Testen etwas Schaden nehmen und während des Zauberns eingeben.")
+      return
+    end
+    local sub, rest = v:match("^(%S*)%s*(.-)$")
+    if sub == "zahl" or sub == "number" or sub == "text" then
+      if rest == "aus" or rest == "off" or rest == "0" then HeilHelferDB.incText = false
+      elseif rest == "an" or rest == "on" or rest == "1" then HeilHelferDB.incText = true
+      else HeilHelferDB.incText = not HeilHelferDB.incText end
+      Print((IS_DE and "Heilung als Zahl: " or "Incoming heals as number: ") .. ((HeilHelferDB.incText and (IS_DE and "an" or "on")) or (IS_DE and "aus" or "off")))
+      RefreshOptions()
+      return
+    end
+    if v == "aus" or v == "off" or v == "0" then HeilHelferDB.incHeals = false
+    elseif v == "an" or v == "on" or v == "1" then HeilHelferDB.incHeals = true
+    else HeilHelferDB.incHeals = not HeilHelferDB.incHeals end
+    Print(HeilHelferDB.incHeals and T.INC_ON or T.INC_OFF)
+    RefreshOptions()
     return
   end
   if cmd == "leben" or cmd == "health" or cmd == "hp" then
@@ -2448,6 +2885,8 @@ SlashCmdList.HEILHELFER = function(msg)
     if not any then Print(IS_DE and "Keine Debuffs auf dir." or "No debuffs on you.") end
     Print("Im Kampf: " .. tostring(InCombatLockdown() and true or false))
     Print("Bannzauber: " .. tostring(LH.cache.disp) .. " | Segen der Freiheit gelernt: " .. tostring(LH.cache.freedom))
+    if lhErr then Print("|cffff5555Letzter Lesefehler: " .. lhErr .. "|r") end
+    Print("Version " .. VERSION)
   elseif cmd == "check" then
     -- Zeigt, ob Forever die Lebenspunkte verraet
     for i, u in ipairs(UNITS) do
@@ -2481,7 +2920,9 @@ for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "PLAYER_R
   "GROUP_ROSTER_UPDATE", "PARTY_MEMBERS_CHANGED", "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB",
   "UNIT_HEALTH", "UNIT_HEALTH_FREQUENT", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_DISPLAYPOWER",
   "UNIT_THREAT_SITUATION_UPDATE", "UNIT_CONNECTION", "UNIT_NAME_UPDATE", "UNIT_AURA",
-  "LOSS_OF_CONTROL_ADDED", "LOSS_OF_CONTROL_UPDATE" }) do
+  "LOSS_OF_CONTROL_ADDED", "LOSS_OF_CONTROL_UPDATE", "UNIT_HEAL_PREDICTION",
+  "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED",
+  "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_COMBAT" }) do
   pcall(HH.RegisterEvent, HH, ev)
 end
 
@@ -2501,9 +2942,31 @@ end
 local UNIT_EVENTS = {
   UNIT_HEALTH = true, UNIT_HEALTH_FREQUENT = true, UNIT_MAXHEALTH = true, UNIT_POWER_UPDATE = true,
   UNIT_DISPLAYPOWER = true, UNIT_THREAT_SITUATION_UPDATE = true, UNIT_CONNECTION = true, UNIT_NAME_UPDATE = true,
+  UNIT_HEAL_PREDICTION = true, -- NEU 1.4.8: eingehende Heilung sofort zeigen
 }
 
+local CAST_END = { UNIT_SPELLCAST_STOP = true, UNIT_SPELLCAST_FAILED = true, UNIT_SPELLCAST_INTERRUPTED = true, UNIT_SPELLCAST_SUCCEEDED = true }
+
 HH:SetScript("OnEvent", function(self, event, ...)
+  if event == "UNIT_COMBAT" then pcall(NoteUnitCombat, ...) return end
+  -- NEU 1.4.8: eigene Heilzauber fuer die Vorhersage verfolgen
+  if event == "UNIT_SPELLCAST_SENT" or event == "UNIT_SPELLCAST_START" or CAST_END[event] then
+    local unit = ...
+    if unit ~= "player" then return end
+    if event == "UNIT_SPELLCAST_SENT" then
+      local tn = plain(select(2, ...))
+      sentTarget = type(tn) == "string" and tn or nil
+    elseif event == "UNIT_SPELLCAST_START" then
+      pcall(OwnCastStart)
+    elseif event ~= "UNIT_SPELLCAST_SUCCEEDED" or not plain(try(UnitCastingInfo, "player")) then
+      if event == "UNIT_SPELLCAST_SUCCEEDED" and myCast then
+        lastOwn = { unit = myCast.unit, guid = myCast.guid, t = GetTime() }
+      end
+      myCast = nil
+    end
+    if bar then pcall(Redraw) end
+    return
+  end
   -- Läutern-Modul: Debuffs sofort neu lesen und anzeigen
   if event == "UNIT_AURA" or event == "LOSS_OF_CONTROL_ADDED" or event == "LOSS_OF_CONTROL_UPDATE" then
     local unit = (event == "UNIT_AURA") and ... or "player"
@@ -2567,6 +3030,7 @@ HH:SetScript("OnEvent", function(self, event, ...)
       plain = plain, try = try, IS_DE = IS_DE, T = T, SLOTS = SLOTS, ACTION_BY_KEY = ACTION_BY_KEY,
       ActionName = ActionName, ClickAction = ClickAction, ReadHealth = ReadHealth, SetPctText = SetPctText, ReadPower = ReadPower, PowerColor = PowerColor, HasAggro = HasAggro, InRange = InRange,
       HealthColor = HealthColor, bar = bar, ShowError = ShowError,
+      MakeIncBars = MakeIncBars, DrawInc = DrawInc, AddIncText = AddIncText, NoteClick = NoteClick, SecretLowAlpha = SecretLowAlpha,
       SetPending = function() HH.pending = true end,
     })
     if okR then ns.Raid.ready = true else ShowError("Schlachtzug", errR) end
