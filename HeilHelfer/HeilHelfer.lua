@@ -8,7 +8,7 @@
 local ADDON, ns = ...
 local HH = CreateFrame("Frame", "HeilHelferCore")
 
-local VERSION = "1.4.8"
+local VERSION = "1.4.9"
 local DISCORD = "https://discord.gg/uEaAeNwx8R"
 
 -- Tastaturbelegung (Bindings.xml): naechsten Toten wiederbeleben
@@ -92,7 +92,9 @@ local T_DE = {
   DISCORD_POPUP = "Discord-Server |cff4fb3ffForever-Addons|r\nHilfe, Bugs & Ideen\n\nLink mit Strg+C kopieren und im Browser öffnen:",
   WN_TITLE = "Was ist neu im Heil-Helfer?", WN_CLOSE = "Schließen", WN_NEVER = "Nicht mehr anzeigen",
   WN_HINT = "Jederzeit wieder öffnen mit /hh neu",
-  WN_TEXT = "|cffffd100Neu in 1.4.8: Eingehende Heilung|r\n"
+  WN_TEXT = "|cffffd100Neu in 1.4.9: Krankheiten im Kampf|r\n"
+    .. "Krankheiten und andere bannbare Debuffs bei Gruppenmitgliedern werden jetzt auch im Kampf angezeigt. Fehlt trotzdem etwas, zeigt /hh debuffs party1 (bis party4), was das Spiel meldet.\n\n"
+    .. "|cffffd100Neu in 1.4.8: Eingehende Heilung|r\n"
     .. "Wie bei den Blizzard-Raidframes siehst du jetzt im Lebensbalken, wie viel Heilung unterwegs ist: hellgrün deine eigene, dunkler die der anderen Heiler. In der Gruppe und in den Raid-Kacheln. Zusätzlich steht die Heilung als grüne Zahl (+1250) gut sichtbar über dem Namen, bei jeder Größe und Breite. Beides abschaltbar im Menü unter „Anzeige“.\n\n"
     .. "|cffffd100Behoben: Warnungen fehlten manchmal|r\n"
     .. "Im Schlachtzug kamen Warnungen für deine eigene Gruppe doppelt und haben dadurch andere Spieler aus der Liste (max. 3) verdrängt. Hält das Spiel im Kampf die Lebenspunkte geheim, blinkt der Rahmen jetzt trotzdem und die Warnung erscheint (ohne Warnton, den kann das Spiel dann nicht auslösen).\n\n"
@@ -174,7 +176,9 @@ local T_EN = {
   DISCORD_POPUP = "Discord server |cff4fb3ffForever-Addons|r\nHelp, bugs & ideas\n\nCopy the link with Ctrl+C and open it in your browser:",
   WN_TITLE = "What's new in Paladin Healer?", WN_CLOSE = "Close", WN_NEVER = "Don't show again",
   WN_HINT = "Open it again anytime with /hh new",
-  WN_TEXT = "|cffffd100New in 1.4.8: Incoming heals|r\n"
+  WN_TEXT = "|cffffd100New in 1.4.9: diseases in combat|r\n"
+    .. "Diseases and other dispellable debuffs of party members now also show in combat. If something is still missing, /hh debuffs party1 (to party4) shows what the game reports.\n\n"
+    .. "|cffffd100New in 1.4.8: Incoming heals|r\n"
     .. "Just like the Blizzard raid frames, the health bar now shows heals on the way: light green for yours, darker for other healers. In the party frames and the raid tiles. The amount is also shown as a green number (+1250) on top of the name, at any size and width. Both can be turned off in the menu under \"Display\".\n\n"
     .. "|cffffd100Fixed: warnings sometimes missing|r\n"
     .. "In raids, warnings for your own group showed up twice and pushed other players out of the list (max. 3). When the game hides health values in combat, the border still flashes and the warning still appears (without sound, the game can't trigger it then).\n\n"
