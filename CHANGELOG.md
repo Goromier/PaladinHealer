@@ -1,12 +1,14 @@
 # Paladin Healer (Heil-Helfer) – Changelog
 
 ## 1.4.8
+- **Behoben: Krankheiten (und andere bannbare Debuffs) bei Gruppenmitgliedern im Kampf wurden nicht angezeigt.** Liefert das Spiel im Kampf über die normale Abfrage nichts, fragt das Addon jetzt zusätzlich die Liste der bannbaren Debuffs über ihre Kennnummern ab. Diese Liste hält WoW Forever nicht geheim. Neu: `/hh debuffs party1` (bis `party4`) prüft ein Gruppenmitglied.
 - **Neu: Eingehende Heilung** (Vorschlag aus den CurseForge-Kommentaren). Wie bei den Blizzard-Raidframes zeigt der Lebensbalken, wie viel Heilung unterwegs ist: hellgrün deine eigene, dunkler die der anderen Heiler. In der Gruppenanzeige und in den Raid-Kacheln, auch wenn das Spiel die Werte im Kampf geheim hält. Zusätzlich steht die Heilung als grüne Zahl (z. B. +1250) hervorgehoben über dem Namen, in Gruppe und Raid-Kacheln, bei jeder Größe und Breite. Abschaltbar im Menü unter „Anzeige“ oder mit `/hh heilung an|aus` bzw. `/hh heilung zahl an|aus`; Diagnose mit `/hh heilung test`. Nach dem Wirken steht 1 Sekunde lang die tatsächlich geheilte Menge in Grün auf dem Rahmen (kritisch mit „!“). Eine Schätzung als Zahl gibt es bewusst nicht.
 - **Behoben: Warnungen fehlten manchmal.** Im Schlachtzug wurden Warnungen für die eigene Gruppe doppelt erzeugt (Gruppenzeile und Raid-Kachel) und haben so andere Spieler aus der Warnung (max. 3 Zeilen) verdrängt.
 - **Behoben: Keine Warnung bei wenig Leben, wenn das Spiel die Lebenspunkte geheim hält** (WoW Forever im Kampf). Der gelbe Streifen blinkt jetzt trotzdem, und die Warnung erscheint (in der Gruppe für alle, im Schlachtzug für Tanks und dich). Ohne Warnton, weil das Addon den Wert dann nicht kennt.
 - **Behoben: Debuff-Anzeige im Schlachtzug fror manchmal ein.** Ein Fehler in einer einzigen Kachel hat alle Kacheln danach angehalten.
 - **Behoben:** Nach Gruppenwechseln stand bis zu 1 Sekunde der Debuff der vorigen Person auf einer Raid-Kachel.
 - **Behoben:** Neue Debuffs werden schon beim Auftauchen über ihre Aura-Kennnummer eingeordnet (vorher wurde dabei nie etwas gefunden). So bleiben sie erkannt, wenn das Spiel sie danach im Kampf geheim hält.
+- **Neu fest eingebaut** (gemeldet von Spielern): Blutblütengift (Zauber-ID 14110, Gift) und Wucherwurzeln der Blutblütenfalle (Zauber-ID 11922, Magie, bewegungsunfähig) aus Un'Goro.
 - **Behoben:** Ein Lesefehler ließ den alten Debuff-Stand stehen. Jetzt wird neu gelesen; `/hh debuffs` zeigt den letzten Fehler.
 
 ## 1.4.7

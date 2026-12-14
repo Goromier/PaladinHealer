@@ -199,7 +199,33 @@ local MOVE_IDS = {
   4962,   -- Umhuellendes Gespinst
   31589,  -- Verlangsamen
   45524,  -- Eisige Ketten
+  -- Gemeldet von Spielern (Discord #debuff-liste)
+  11922,  -- Wucherwurzeln (Blutbluetenfalle, Un'Goro)
 }
+
+-- NEU: Art fest eingebauter Debuffs (falls das Spiel sie nicht oder geheim meldet)
+local KNOWN_TYPE_IDS = {
+  [14110] = "Poison", -- Blutbluetengift (Blutbluetenfalle / -schinder, Un'Goro)
+  [11922] = "Magic",  -- Wucherwurzeln (Blutbluetenfalle)
+}
+local KNOWN_TYPE_FALLBACK = {
+  ["blutblütengift"] = "Poison", ["bloodpetal poison"] = "Poison",
+}
+local KNOWN_TYPE_NAMES
+local function KnownType(id, n)
+  if id and KNOWN_TYPE_IDS[id] then return KNOWN_TYPE_IDS[id] end
+  if not n then return nil end
+  if not KNOWN_TYPE_NAMES then
+    KNOWN_TYPE_NAMES = {}
+    for k, v in pairs(KNOWN_TYPE_FALLBACK) do KNOWN_TYPE_NAMES[k] = v end
+    for kid, v in pairs(KNOWN_TYPE_IDS) do
+      local nm = SpellNameByID(kid)
+      -- Wucherwurzeln heisst wie der Druiden-Zauber (auch Magie) – passt
+      if nm then KNOWN_TYPE_NAMES[nm:lower()] = v end
+    end
+  end
+  return KNOWN_TYPE_NAMES[n:lower()]
+end
 
 -- Ersatznamen, falls das Spiel einen Namen nicht liefert
 local MOVE_FALLBACK = {
@@ -357,11 +383,13 @@ end
 local scanTip
 local function TooltipLines(unit, index, filter, inst)
   local out = {}
-  -- FIX 1.4.8: zuerst ueber die Aura-Kennnummer fragen. Das klappt auch fuer
-  -- Debuffs, die gerade erst auftauchen (UNIT_AURA), wo es noch keinen Index
-  -- gibt. Vorher wurde dort Index 0 gefragt und nie etwas gefunden – so
-  -- wurden neue Debuffs nicht schon beim Auftauchen eingeordnet.
-  if inst and C_TooltipInfo and C_TooltipInfo.GetUnitDebuffByAuraInstanceID then
+  -- 1.4.8: Ueber die Aura-Kennnummer fragen – nur fuer Debuffs, die gerade
+  -- erst auftauchen (UNIT_AURA, noch kein Index) oder wenn die normale
+  -- Abfrage nichts liefert. FIX: vorher hatte diese Abfrage Vorrang und
+  -- lieferte im Kampf Zeilen ohne die Art (Krankheit/Magie) – dadurch
+  -- wurden diese Debuffs im Kampf nicht mehr angezeigt.
+  local function ByInstance()
+    if not (inst and C_TooltipInfo and C_TooltipInfo.GetUnitDebuffByAuraInstanceID) then return end
     local ok, data = pcall(C_TooltipInfo.GetUnitDebuffByAuraInstanceID, unit, inst, filter)
     if ok and type(data) == "table" and type(data.lines) == "table" then
       for _, l in ipairs(data.lines) do
@@ -369,10 +397,9 @@ local function TooltipLines(unit, index, filter, inst)
         if type(a) == "string" then out[#out + 1] = a end
         if type(b) == "string" then out[#out + 1] = b end
       end
-      if #out > 0 then return out end
     end
   end
-  if not index or index < 1 then return out end
+  if not index or index < 1 then ByInstance() return out end
   if C_TooltipInfo and C_TooltipInfo.GetUnitDebuff then
     local ok, data = pcall(C_TooltipInfo.GetUnitDebuff, unit, index, filter)
     if ok and type(data) == "table" and type(data.lines) == "table" then
@@ -401,6 +428,7 @@ local function TooltipLines(unit, index, filter, inst)
     end
     scanTip:Hide()
   end)
+  if #out == 0 then ByInstance() end
   return out
 end
 
@@ -438,6 +466,7 @@ local function ClassifyRawInner(unit, i, a, filter)
   local id = plain(a.spellId)
   if type(id) ~= "number" then id = nil end
 
+  if not t then t = KnownType(id, n) end
   local move = (n and MOVE[n:lower()]) or (id and MOVE_ID[id]) or false
   if t and move then return t, true, n end
 
@@ -454,7 +483,9 @@ local function ClassifyRawInner(unit, i, a, filter)
         if MoveLine(line:lower()) then c.move = true end
       end
     end
-    if key and #lines > 0 then
+    -- FIX: ohne Index (beim Auftauchen) nur sichere Treffer merken, damit die
+    -- normale Abfrage kurz danach die Art noch finden kann
+    if key and #lines > 0 and (i >= 1 or c.t or c.move) then
       if not (c.t or c.move) then c.retry = GetTime() + NEG_RETRY end
       classCache[key] = c
     end
@@ -607,6 +638,34 @@ local function ScanUnit(unit)
         if not st.disp then
           st.disp = { aura = a, kind = t or "?", index = i, filter = "HARMFUL|RAID" }
         end
+      end
+    end
+  end
+
+  -- FIX: Gruppe im Kampf. Liefert die Index-Abfrage nichts, das Spiel nach
+  -- den Kennnummern bannbarer Debuffs fragen (diese Liste ist nicht geheim).
+  -- RAID = was DU bannen kannst; RAID_PLAYER_DISPELLABLE als Ersatz, dann
+  -- aber ohne Fluch (koennen Paladine nicht).
+  if wantDisp and not st.disp and CUA and CUA.GetUnitAuraInstanceIDs then
+    for _, f in ipairs({ "HARMFUL|RAID", "HARMFUL|RAID_PLAYER_DISPELLABLE" }) do
+      local ok, ids = pcall(CUA.GetUnitAuraInstanceIDs, unit, f)
+      if ok and type(ids) == "table" then
+        for _, iid in ipairs(ids) do
+          local pid = plain(iid)
+          local a
+          if pid and CUA.GetAuraDataByAuraInstanceID then
+            local okA, ad = pcall(CUA.GetAuraDataByAuraInstanceID, unit, pid)
+            if okA and type(ad) == "table" then a = ad end
+          end
+          a = a or { auraInstanceID = pid }
+          local t = NormType(plain(a.dispelName))
+          if not t then t = (Classify(unit, 0, a, f)) end
+          if t ~= "Curse" and (not t or DispAllowed(t)) then
+            st.dispCount = (st.dispCount or 0) + 1
+            if not st.disp then st.disp = { aura = a, kind = t or "?", filter = f } end
+          end
+        end
+        if st.disp then break end
       end
     end
   end

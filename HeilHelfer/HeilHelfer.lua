@@ -98,6 +98,8 @@ local T_DE = {
     .. "Im Schlachtzug kamen Warnungen für deine eigene Gruppe doppelt und haben dadurch andere Spieler aus der Liste (max. 3) verdrängt. Hält das Spiel im Kampf die Lebenspunkte geheim, blinkt der Rahmen jetzt trotzdem und die Warnung erscheint (ohne Warnton, den kann das Spiel dann nicht auslösen).\n\n"
     .. "|cffffd100Behoben: Debuffs fehlten manchmal|r\n"
     .. "Ein Fehler in einer einzigen Raid-Kachel hat alle Kacheln danach eingefroren. Nach Gruppenwechseln wurden Debuffs bis zu 1 Sekunde bei der falschen Person gezeigt. Neue Debuffs werden jetzt schon beim Auftauchen sicher eingeordnet, bevor das Spiel sie im Kampf geheim hält.\n\n"
+    .. "|cffffd100Neue Debuffs|r\n"
+    .. "Fest eingebaut: Blutblütengift (Gift) und Wucherwurzeln der Blutblütenfalle (Magie, bewegungsunfähig) aus Un'Goro.\n\n"
     .. "|cffffd100Fehler gefunden?|r\n"
     .. "Melde ihn auf unserem Discord (/hh discord) oder auf CurseForge in den Kommentaren. Am besten mit der Ausgabe von /hh debuffs.",
 }
@@ -178,6 +180,8 @@ local T_EN = {
     .. "In raids, warnings for your own group showed up twice and pushed other players out of the list (max. 3). When the game hides health values in combat, the border still flashes and the warning still appears (without sound, the game can't trigger it then).\n\n"
     .. "|cffffd100Fixed: debuffs sometimes missing|r\n"
     .. "An error in a single raid tile froze all tiles after it. After group changes, debuffs could show on the wrong person for up to a second. New debuffs are now classified the moment they appear, before the game hides them in combat.\n\n"
+    .. "|cffffd100New debuffs|r\n"
+    .. "Built in: Bloodpetal Poison (poison) and the Bloodpetal Trapper's Entangling Roots (magic, rooted) from Un'Goro.\n\n"
     .. "|cffffd100Found a bug?|r\n"
     .. "Report it on our Discord (/hh discord) or in the CurseForge comments. Ideally include the output of /hh debuffs.",
 }
@@ -2109,12 +2113,12 @@ local function ScanLH(u)
     end
   end
   if u == "player" and HeilHelferDB.auraEnabled then UpdateAuraState() end
-  -- FIX 1.4.8: Fehler beim Lesen liess vorher den alten Stand stehen
-  -- (Debuff blieb nach dem Bannen sichtbar bzw. neue kamen nicht dazu)
+  -- Bei einem Lesefehler (z. B. geheime Werte im Kampf) bleibt der letzte
+  -- Stand stehen, wie in 1.4.7 – sonst verschwanden Debuffs im Kampf.
+  -- Der Fehler wird fuer /hh debuffs gemerkt.
   if HeilHelferDB.lhEnabled then
     local ok, st = pcall(ns.LH.ScanUnit, u)
-    lhState[u] = ok and st or EMPTY
-    if not ok then lhErr = tostring(st) end
+    if ok then lhState[u] = st else lhErr = tostring(st) end
   else
     lhState[u] = EMPTY
   end
@@ -2872,12 +2876,34 @@ SlashCmdList.HEILHELFER = function(msg)
   elseif cmd == "debuffs" then
     local LH = ns.LH
     LH.RefreshCache()
+    -- NEU: /hh debuffs party1 (oder 2, 3, 4) prueft ein Gruppenmitglied
+    local du = "player"
+    local an = (arg or ""):lower():match("^%s*(%S*)")
+    if an and an:match("^%d$") then an = "party" .. an end
+    if an and an ~= "" and plain(UnitExists(an)) then du = an end
+    Print("Einheit: " .. du .. " (" .. tostring(plain(try(UnitName, du)) or "?") .. ")")
+    local CUAx = C_UnitAuras
+    if CUAx and CUAx.GetUnitAuraInstanceIDs then
+      for _, f in ipairs({ "HARMFUL", "HARMFUL|RAID", "HARMFUL|RAID_PLAYER_DISPELLABLE" }) do
+        local ok, ids = pcall(CUAx.GetUnitAuraInstanceIDs, du, f)
+        Print(("Kennnummern %s: %s"):format(f, ok and type(ids) == "table" and tostring(#ids) or ("Fehler: " .. tostring(ids))))
+      end
+    end
+    local st = lhState[du]
+    if du ~= "player" or st then
+      local okS, st2 = pcall(LH.ScanUnit, du)
+      if okS then
+        Print(("Erkannt: Bannen=%s (Anzahl %s) | Bewegung=%s"):format(st2.disp and tostring(st2.disp.kind) or "-", tostring(st2.dispCount or 0), st2.move and "ja" or "-"))
+      else
+        Print("|cffff5555Lesefehler: " .. tostring(st2) .. "|r")
+      end
+    end
     local any = false
     for k = 1, 40 do
-      local a = LH.GetAura("player", k, "HARMFUL")
+      local a = LH.GetAura(du, k, "HARMFUL")
       if not a then break end
       any = true
-      local t, mv, n = LH.Classify("player", k, a, "HARMFUL")
+      local t, mv, n = LH.Classify(du, k, a, "HARMFUL")
       local ic = plain(a.icon)
       Print(("%d: %s | Art=%s | ID=%s | Symbol=%s | Bewegung=%s"):format(k, tostring(n or "geheim"), tostring(t or "-"),
         tostring(plain(a.spellId) or "geheim"), tostring(ic or "geheim"), tostring(mv and true or false)))
