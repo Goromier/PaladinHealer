@@ -1,5 +1,15 @@
 # Paladin Healer (Heil-Helfer) – Changelog
 
+## 1.4.11
+- **Behoben: Bannbare Debuffs im Kampf.** WoW Forever lässt Addons im Kampf keine Debuffs mehr lesen („Auras cannot be accessed when secret“), auch nicht über die Kennnummern. Der Fix aus 1.4.9 konnte darum im Kampf nicht greifen. Jetzt zeigt das Spiel die bannbaren Debuffs selbst an: Auf jedem Läutern-Symbol (Gruppe und Raid) liegt ein Aura-Container des Spiels mit Debuff-Symbol, Restzeit und farbigem Rahmen je Art (Gift grün, Krankheit braun, Magie blau). Ein Klick bannt wie gewohnt. Die Schalter für Gift, Krankheit und Magie im Menü gelten auch hier.
+- Zusätzlich merkt sich das Addon jeden bannbaren Debuff, den es außerhalb des Kampfes gesehen hat, und fragt im Kampf gezielt nach seinem Namen. Bei diesen Debuffs kommen auch Warnung und Warnton im Kampf. `/hh debuffs` zeigt die gemerkten Debuffs.
+- Bewegungs-Debuffs (Segen der Freiheit): Die Abfrage nach Namen läuft jetzt auch im Kampf.
+- Neu: `/hh container` zeigt, ob die Aura-Container bereit sind.
+
+## 1.4.10
+- **Behoben: Eigene Gifte, Krankheiten und Magie aus der Liste wurden nicht als bannbar erkannt.** `/hh liste add` war bisher nur für Bewegungs-Debuffs (Segen der Freiheit) gedacht. Ein Gift wie Giftstachel landete dort und wurde nie als Gift angezeigt. Jetzt kann man den Typ dazuschreiben: `/hh liste add Giftstachel gift` (auch `krankheit` oder `magie`, Name oder Zauber-ID). Ohne Typ bleibt es wie bisher ein Bewegungs-Eintrag. Die Liste zeigt typisierte Einträge als „Name [Gift]“.
+- Hinweis: Im Kampf hält WoW Forever Namen geheim. Ein Eintrag über den Namen greift sicher, wenn das Addon den Debuff einmal lesbar gesehen hat (z. B. außerhalb des Kampfes); mit der Zauber-ID greift er immer, sobald die ID lesbar ist.
+
 ## 1.4.9
 - **Behoben: Krankheiten (und andere bannbare Debuffs) bei Gruppenmitgliedern im Kampf wurden nicht angezeigt.** Liefert das Spiel im Kampf über die normale Abfrage nichts, fragt das Addon jetzt zusätzlich die Liste der bannbaren Debuffs über ihre Kennnummern ab. Diese Liste hält WoW Forever nicht geheim. Neu: `/hh debuffs party1` (bis `party4`) prüft ein Gruppenmitglied.
 - **Neu fest eingebaut** (gemeldet von Spielern): Blutblütengift (Zauber-ID 14110, Gift) und Wucherwurzeln der Blutblütenfalle (Zauber-ID 11922, Magie, bewegungsunfähig) aus Un'Goro.

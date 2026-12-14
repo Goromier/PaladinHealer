@@ -212,7 +212,20 @@ local KNOWN_TYPE_FALLBACK = {
   ["blutblütengift"] = "Poison", ["bloodpetal poison"] = "Poison",
 }
 local KNOWN_TYPE_NAMES
+-- NEU 1.4.10: eigene Eintraege mit Art (/hh liste add Giftstachel gift)
+local function CustomTypes()
+  local db = HeilHelferDB
+  if type(db) ~= "table" then return nil end
+  if type(db.customType) ~= "table" then db.customType = {} end
+  return db.customType
+end
+
 local function KnownType(id, n)
+  local ct = CustomTypes()
+  if ct then
+    if id and ct[tostring(id)] then return ct[tostring(id)] end
+    if n and ct[n:lower()] then return ct[n:lower()] end
+  end
   if id and KNOWN_TYPE_IDS[id] then return KNOWN_TYPE_IDS[id] end
   if not n then return nil end
   if not KNOWN_TYPE_NAMES then
@@ -279,9 +292,22 @@ local function CustomLabel(n)
   return n
 end
 
+local TYPE_SHOW = { de = { Poison = "Gift", Disease = "Krankheit", Magic = "Magie" },
+  en = { Poison = "poison", Disease = "disease", Magic = "magic" } }
 local function CustomListText(list)
   local out = {}
-  for k, n in ipairs(list) do out[k] = CustomLabel(n) end
+  for k, n in ipairs(list or {}) do out[k] = CustomLabel(n) end
+  -- NEU 1.4.10: Eintraege mit Art (bannbar) dazu
+  local db = HeilHelferDB
+  if type(db) == "table" and type(db.customType) == "table" then
+    local names = {}
+    for key, t in pairs(db.customType) do
+      local label = (db.customTypeLabel and db.customTypeLabel[key]) or key
+      names[#names + 1] = CustomLabel(label) .. " [" .. ((IS_DE and TYPE_SHOW.de or TYPE_SHOW.en)[t] or t) .. "]"
+    end
+    table.sort(names)
+    for _, x in ipairs(names) do out[#out + 1] = x end
+  end
   return table.concat(out, ", ")
 end
 
@@ -459,6 +485,95 @@ local function IconMem()
   return db.iconMem
 end
 
+------------------------------------------------------------
+-- NEU 0.5.2: Im Kampf sperrt WoW Forever Debuff-Abfragen ueber Index und
+-- Kennnummer. Erlaubt bleibt die Frage nach einem bestimmten Zauber (Name
+-- oder Zauber-ID). Darum merkt sich das Addon jeden bannbaren Debuff, den es
+-- ausserhalb des Kampfes lesbar gesehen hat (Name, ID, Art), und fragt im
+-- Kampf gezielt danach – dazu fest eingebaute und eigene Eintraege.
+------------------------------------------------------------
+local SEEN_MAX = 200
+local DISP_TYPES = { Poison = true, Disease = true, Magic = true }
+local function NoteSeenDisp(n, id, t)
+  if not DISP_TYPES[t] then return end
+  local db = HeilHelferDB
+  if type(db) ~= "table" then return end
+  db.seenDisp = db.seenDisp or {}
+  db.seenDispId = db.seenDispId or {}
+  db.seenDispN = db.seenDispN or 0
+  if type(n) == "string" and n ~= "" and db.seenDisp[n] ~= t and db.seenDispN < SEEN_MAX then
+    if not db.seenDisp[n] then db.seenDispN = db.seenDispN + 1 end
+    db.seenDisp[n] = t
+  end
+  if type(id) == "number" and id > 0 and db.seenDispId[id] ~= t then db.seenDispId[id] = t end
+end
+
+local function UpFirst(s)
+  return (s:gsub("^%l", string.upper))
+end
+
+-- Liste der Debuffs, nach denen im Kampf gezielt gefragt wird
+local function DispCandidates()
+  local names, ids = {}, {}
+  for kid, t in pairs(KNOWN_TYPE_IDS) do
+    ids[kid] = t
+    local nm = SpellNameByID(kid)
+    if nm then names[nm] = t end
+  end
+  for k, t in pairs(KNOWN_TYPE_FALLBACK) do names[UpFirst(k)] = t end
+  local db = HeilHelferDB
+  if type(db) == "table" then
+    if type(db.customType) == "table" then
+      for key, t in pairs(db.customType) do
+        local id = tonumber(key)
+        if id then
+          ids[id] = t
+          local nm = SpellNameByID(id)
+          if nm then names[nm] = t end
+        else
+          local label = db.customTypeLabel and db.customTypeLabel[key]
+          names[label or UpFirst(key)] = t
+          if label and label ~= key then names[key] = t end
+        end
+      end
+    end
+    if type(db.seenDisp) == "table" then for n, t in pairs(db.seenDisp) do names[n] = t end end
+    if type(db.seenDispId) == "table" then for id, t in pairs(db.seenDispId) do ids[id] = t end end
+  end
+  return names, ids
+end
+
+local function FindDispByName(unit, allowed)
+  if not CUA then return nil end
+  local names, ids = DispCandidates()
+  local found, count = nil, 0
+  local seen = {}
+  if CUA.GetUnitAuraBySpellID then
+    for id, t in pairs(ids) do
+      if allowed(t) then
+        local ok, a = pcall(CUA.GetUnitAuraBySpellID, unit, id)
+        if ok and type(a) == "table" and plain(a.isHarmful) ~= false then
+          count = count + 1
+          seen[SpellNameByID(id) or id] = true
+          if not found then found = { aura = a, kind = t, name = SpellNameByID(id), filter = "HARMFUL" } end
+        end
+      end
+    end
+  end
+  if CUA.GetAuraDataBySpellName then
+    for n, t in pairs(names) do
+      if not seen[n] and allowed(t) then
+        local ok, a = pcall(CUA.GetAuraDataBySpellName, unit, n, "HARMFUL")
+        if ok and type(a) == "table" then
+          count = count + 1
+          if not found then found = { aura = a, kind = t, name = n, filter = "HARMFUL" } end
+        end
+      end
+    end
+  end
+  return found, count
+end
+
 local function ClassifyRawInner(unit, i, a, filter)
   local t = NormType(plain(a.dispelName))
   local n = plain(a.name)
@@ -490,6 +605,7 @@ local function ClassifyRawInner(unit, i, a, filter)
       classCache[key] = c
     end
   end
+  NoteSeenDisp(n, id, t or c.t)
   return t or c.t, move or c.move, n
 end
 
@@ -585,6 +701,7 @@ local function LossOfControlMove()
 end
 
 -- Ergebnis: { disp = {...}, dispCount = n, move = {...} }
+
 local function ScanUnit(unit)
   local st = {}
   if not plain(UnitExists(unit)) then return st end
@@ -608,6 +725,7 @@ local function ScanUnit(unit)
 
     local t, mv, n = Classify(unit, i, a, "HARMFUL")
     if n then readableName = true end
+    if t and n then NoteSeenDisp(n, plain(a.spellId), t) end
 
     if wantDisp and t and DispAllowed(t) then
       st.dispCount = (st.dispCount or 0) + 1
@@ -633,6 +751,7 @@ local function ScanUnit(unit)
         local tt = Classify(unit, i, a, "HARMFUL|RAID")
         t = tt
       end
+      if t then NoteSeenDisp(plain(a.name), plain(a.spellId), t) end
       if not t or DispAllowed(t) then
         st.dispCount = (st.dispCount or 0) + 1
         if not st.disp then
@@ -670,8 +789,15 @@ local function ScanUnit(unit)
     end
   end
 
+  -- NEU 0.5.2: im Kampf (oder bei geheimen Namen) gezielt nach bekannten
+  -- und gemerkten bannbaren Debuffs fragen – das erlaubt das Spiel noch.
+  if wantDisp and not st.disp and (InCombatLockdown() or (anyAura and not readableName)) then
+    local d, cnt = FindDispByName(unit, DispAllowed)
+    if d then st.disp, st.dispCount = d, cnt end
+  end
+
   -- Namen geheim: direkt nach jedem bekannten Bewegungs-Debuff fragen
-  if wantMove and not st.move and anyAura and not readableName and CUA and CUA.GetAuraDataBySpellName then
+  if wantMove and not st.move and ((anyAura and not readableName) or (not anyAura and InCombatLockdown())) and CUA and CUA.GetAuraDataBySpellName then
     for _, n in ipairs(MOVE_LIST) do
       local ok, a = pcall(CUA.GetAuraDataBySpellName, unit, n, "HARMFUL")
       if ok and type(a) == "table" then
@@ -725,6 +851,156 @@ local function MakeIcon(parent, name, fallbackTex)
   b:HookScript("OnEnter", function(self) ShowTip(self) end)
   b:HookScript("OnLeave", function() GameTooltip:Hide() end)
   return b
+end
+
+
+------------------------------------------------------------
+-- NEU 0.5.2: Aura-Container des Spiels (Weg fuer den Kampf).
+-- Seit den 12.1-Regeln darf ein Addon im Kampf Debuffs nicht mehr LESEN,
+-- aber vom Spiel ANZEIGEN lassen: Das Addon legt einen Aura-Container an,
+-- gibt ihm einen Filter ("HARMFUL|RAID" = was du bannen kannst) und eigene
+-- Texturen; das Spiel fuellt sie selbst. Regeln dabei:
+--   * Container nur ausserhalb des Kampfes bauen und einschalten.
+--   * Reihenfolge: anlegen -> platzieren -> SetUnit -> AddAuraGroup ->
+--     SetEnabled zuletzt.
+--   * Nichts aus den Knoepfen zuruecklesen (im Kampf geheim).
+--   * Maus aus, damit der Klick beim Laeutern-Symbol darunter ankommt.
+------------------------------------------------------------
+local AURA_FILTER = "HARMFUL|RAID"
+local AURA_COLORS = { Poison = { 0.1, 0.8, 0.1 }, Disease = { 0.75, 0.55, 0.15 }, Magic = { 0.2, 0.5, 1 } }
+local auraBoxes = {}
+
+local function AuraTypes()
+  local db = HeilHelferDB
+  local types, keys = {}, {}
+  if db.poison then types.Poison = true; keys[#keys + 1] = "P" end
+  if db.disease then types.Disease = true; keys[#keys + 1] = "D" end
+  if db.magic and cache.magic then types.Magic = true; keys[#keys + 1] = "M" end
+  return types, table.concat(keys)
+end
+
+local function RetireAuraBox(c)
+  if not c then return end
+  pcall(c.Hide, c)
+  if c.SetEnabled then pcall(c.SetEnabled, c, false) end
+end
+
+local function BuildAuraBox(b, unit, size, types, sig)
+  local parent = b:GetParent()
+  local ok, c = pcall(CreateFrame, "AuraContainer", nil, parent, "CustomAuraContainerTemplate")
+  if not ok or not c or type(c.AddAuraGroup) ~= "function" then
+    b.auraBoxErr = "CreateFrame: " .. tostring(c)
+    return nil
+  end
+  local colorMap
+  if CreateColor then
+    colorMap = {}
+    for t, rgb in pairs(AURA_COLORS) do colorMap[t] = CreateColor(rgb[1], rgb[2], rgb[3]) end
+  end
+  local okB, err = pcall(function()
+    c:Hide()
+    c:ClearAllPoints()
+    c:SetPoint("CENTER", b, "CENTER", 0, 0)
+    c:SetSize(size, size)
+    c:SetFrameLevel(b:GetFrameLevel() + 6)
+    if c.SetMouseClickEnabled then c:SetMouseClickEnabled(false) end
+    if c.SetMouseMotionEnabled then c:SetMouseMotionEnabled(false) end
+    c:SetUnit(unit)
+    c:AddAuraGroup("disp", AURA_FILTER, {
+      maxFrameCount = 1,
+      candidateFilters = { includeDispelTypes = types },
+      layout = { elementWidth = size, elementHeight = size, elementSpacing = 0, lineSpacing = 0,
+                 groupSpacing = 0, elementSpacingX = 0, elementSpacingY = 0, gapX = 0 },
+      initializeFrame = function(f)
+        pcall(function()
+          f:SetSize(size, size)
+          if f.SetMouseClickEnabled then f:SetMouseClickEnabled(false) end
+          if f.SetMouseMotionEnabled then f:SetMouseMotionEnabled(false) end
+          if not f.lhBorder then
+            -- farbiger Rahmen je Art (Gift gruen, Krankheit braun, Magie blau)
+            local bd = f:CreateTexture(nil, "BACKGROUND")
+            bd:SetAllPoints(f)
+            bd:SetColorTexture(1, 1, 1, 1)
+            f.lhBorder = bd
+            local opt = { customDispelColorMap = colorMap }
+            if Enum and Enum.CustomAuraButtonDispelTypeTextureStyle then
+              opt.style = Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset
+            end
+            if f.AddDispelTypeTexture then pcall(f.AddDispelTypeTexture, f, bd, opt)
+            elseif f.SetAuraBorder then pcall(f.SetAuraBorder, f, bd, opt) end
+          end
+          if not f.lhIcon then
+            local ic = f:CreateTexture(nil, "ARTWORK")
+            ic:SetPoint("TOPLEFT", f, "TOPLEFT", 2, -2)
+            ic:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -2, 2)
+            ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            f.lhIcon = ic
+            f:SetIcon(ic)
+          end
+          if f.SetDurationCooldown and not f.lhCD then
+            local cd = CreateFrame("Cooldown", nil, f, "CooldownFrameTemplate")
+            cd:SetAllPoints(f.lhIcon)
+            cd:SetReverse(true)
+            cd:SetDrawEdge(false)
+            if cd.SetHideCountdownNumbers then cd:SetHideCountdownNumbers(true) end
+            f.lhCD = cd
+            f:SetDurationCooldown(cd)
+          end
+        end)
+      end,
+    })
+    c:SetEnabled(true)
+  end)
+  if not okB then
+    pcall(c.Hide, c)
+    b.auraBoxErr = tostring(err)
+    return nil
+  end
+  c.lhSize, c.lhSig, c.lhUnit, c.lhShown = size, sig, unit, false
+  b.auraBoxErr = nil
+  return c
+end
+
+-- Merkt ein Laeutern-Symbol fuer den Container vor; gebaut wird beim
+-- naechsten Zeichnen ausserhalb des Kampfes (dann stimmt auch die Groesse).
+local function AttachAuraBox(b, unit)
+  if b.wantAuraBox then return end
+  b.wantAuraBox = true
+  auraBoxes[#auraBoxes + 1] = b
+end
+
+local function UpdateAuraBox(b, unit, enabled)
+  if not b.wantAuraBox then return end
+  unit = unit or b.unit or "player"
+  local c = b.auraBox
+  if not InCombatLockdown() then
+    local w = b:GetWidth() or 0
+    local size = math.floor(w + 0.5)
+    local types, sig = AuraTypes()
+    if size >= 8 and (not c or c.lhSize ~= size or c.lhSig ~= sig) then
+      RetireAuraBox(c)
+      c = nil
+      b.auraBox = nil
+      if sig ~= "" then
+        c = BuildAuraBox(b, unit, size, types, sig)
+        b.auraBox = c
+      end
+    end
+  end
+  if not c then return end
+  if c.lhUnit ~= unit then
+    if pcall(c.SetUnit, c, unit) then c.lhUnit = unit else pcall(c.Hide, c); c.lhShown = false; return end
+  end
+  local want = (enabled and b:IsVisible()) and true or false
+  if c.lhShown ~= want then
+    c.lhShown = want
+    if want then
+      pcall(c.Show, c)
+      if c.UpdateAllAuras then pcall(c.UpdateAllAuras, c) end
+    else
+      pcall(c.Hide, c)
+    end
+  end
 end
 
 local function Show(name)
@@ -786,6 +1062,7 @@ end
 local function DrawIconRaw(b, d, spell, known, enabled, unit, count)
   b.data = d
   local db = HeilHelferDB
+  pcall(UpdateAuraBox, b, unit, enabled)
 
   if not enabled then
     b.icon:SetTexture(b.fallback)
@@ -811,6 +1088,8 @@ local function DrawIconRaw(b, d, spell, known, enabled, unit, count)
     b.border:SetColorTexture(0, 0, 0, 0.6)
     b.count:SetText("")
     if onCD and pcall(b.cd.SetCooldown, b.cd, cs, cdur) then b.cdOn = true else ClearCD(b) end
+    -- NEU: Im Kampf kann das Addon Debuffs nicht mehr lesen. Dann zeigt der
+    -- Aura-Container darunter sie an – das Symbol wird dafuer durchsichtig.
     SetVis(b, db.hideEmpty and 0 or 0.35)
     return nil
   end
@@ -898,9 +1177,32 @@ local function IsBoss(d)
 end
 
 
+-- NEU 1.4.10: Art-Woerter am Ende eines Eintrags
+local TYPE_ARG = { gift = "Poison", poison = "Poison", krankheit = "Disease", disease = "Disease",
+  magie = "Magic", magic = "Magic" }
+
 local function AddCustom(name, quiet)
   name = (name or ""):gsub("^%s+", ""):gsub("%s+$", "")
   if name == "" then return end
+  -- "/hh liste add Giftstachel gift": bannbarer Debuff mit fester Art statt
+  -- Bewegungs-Debuff. Vorher landete jeder Eintrag nur in der Bewegungsliste
+  -- (Freiheit), deshalb wurde ein eingetragenes Gift nie als Gift erkannt.
+  local base, tw = name:match("^(.-)%s+(%S+)$")
+  local ty = tw and TYPE_ARG[tw:lower()]
+  if ty and base ~= "" then
+    local ct = CustomTypes()
+    local id = tonumber(base:match("^%s*(%d+)%s*$") or "")
+    local key = id and tostring(id) or base:lower()
+    ct[key] = ty
+    HeilHelferDB.customTypeLabel = HeilHelferDB.customTypeLabel or {}
+    HeilHelferDB.customTypeLabel[key] = base
+    classCache = {}
+    if ns.LH.onChange then ns.LH.onChange() end
+    if not quiet then
+      Print((IS_DE and "Hinzugefügt: %s als %s" or "Added: %s as %s"):format(CustomLabel(base), (IS_DE and TYPE_SHOW.de or TYPE_SHOW.en)[ty]))
+    end
+    return true
+  end
   local list = HeilHelferDB.custom
   for _, n in ipairs(list) do
     if n:lower() == name:lower() then return end
@@ -913,6 +1215,12 @@ local function AddCustom(name, quiet)
 end
 
 local function RemoveCustom(name)
+  local ct = CustomTypes()
+  if ct then
+    local key = (name or ""):gsub("^%s+", ""):gsub("%s+$", ""):lower()
+    ct[key] = nil
+    if HeilHelferDB.customTypeLabel then HeilHelferDB.customTypeLabel[key] = nil end
+  end
   local list = HeilHelferDB.custom
   for k = #list, 1, -1 do
     if list[k]:lower() == (name or ""):lower() then table.remove(list, k) end
@@ -936,6 +1244,7 @@ ns.LH = { SetLanguage = SetLanguage,
   T = T, TEX = TEX, SPELL = SPELL, cache = cache,
   ResolveSpells = ResolveSpells, BuildMoveList = BuildMoveList, RefreshCache = RefreshCache,
   ScanUnit = ScanUnit, MakeIcon = MakeIcon, DrawIcon = DrawIcon,
+  AttachAuraBox = AttachAuraBox,
   IsBoss = IsBoss, ProcGlow = ProcGlow, NoteAuraUpdate = NoteAuraUpdate,
   AddCustom = AddCustom, RemoveCustom = RemoveCustom,
   GetAura = GetAura, Classify = Classify, CustomListText = CustomListText, LossOfControlMove = LossOfControlMove,

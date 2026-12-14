@@ -8,7 +8,7 @@
 local ADDON, ns = ...
 local HH = CreateFrame("Frame", "HeilHelferCore")
 
-local VERSION = "1.4.9"
+local VERSION = "1.4.11"
 local DISCORD = "https://discord.gg/uEaAeNwx8R"
 
 -- Tastaturbelegung (Bindings.xml): naechsten Toten wiederbeleben
@@ -68,7 +68,7 @@ local T_DE = {
   O_useCleanse = "Reinigung des Glaubens benutzen, sobald gelernt",
   O_move = "Bewegungseinschränkungen (Segen der Freiheit)",
   O_hideEmpty = "Leere Symbole ganz ausblenden",
-  SEC_LIST = "Eigene Bewegungs-Debuffs (Name genau wie im Spiel oder Zauber-ID)", ADD = "Hinzufügen", CLEAR = "Liste leeren", EMPTYLIST = "(keine eigenen Einträge)",
+  SEC_LIST = "Eigene Debuffs (Name genau wie im Spiel oder Zauber-ID; bannbare mit Art: Name gift/krankheit/magie)", ADD = "Hinzufügen", CLEAR = "Liste leeren", EMPTYLIST = "(keine eigenen Einträge)",
   LH_BOTH = "Der Läutern-Helfer ist zusätzlich aktiv – Warnungen können doppelt erscheinen. Du kannst das Läutern-Modul im Menü abschalten oder den Läutern-Helfer deaktivieren.",
   LANG = "Sprache:", LANG_auto = "Automatisch (wie das Spiel)", LANG_de = "Deutsch", LANG_en = "English",
   HPTEXT = "Lebensanzeige:", HPTEXT_pct = "Prozent (72%)", HPTEXT_num = "Zahlen (3245 / 4512)", HPTEXT_both = "Zahlen und Prozent",
@@ -92,7 +92,11 @@ local T_DE = {
   DISCORD_POPUP = "Discord-Server |cff4fb3ffForever-Addons|r\nHilfe, Bugs & Ideen\n\nLink mit Strg+C kopieren und im Browser öffnen:",
   WN_TITLE = "Was ist neu im Heil-Helfer?", WN_CLOSE = "Schließen", WN_NEVER = "Nicht mehr anzeigen",
   WN_HINT = "Jederzeit wieder öffnen mit /hh neu",
-  WN_TEXT = "|cffffd100Neu in 1.4.9: Krankheiten im Kampf|r\n"
+  WN_TEXT = "|cffffd100Neu in 1.4.11: Bannbare Debuffs im Kampf|r\n"
+    .. "WoW Forever lässt Addons im Kampf keine Debuffs mehr lesen. Jetzt zeigt das Spiel sie selbst auf dem Läutern-Symbol an: Debuff-Symbol mit Restzeit und farbigem Rahmen (Gift grün, Krankheit braun, Magie blau). Ein Klick bannt wie gewohnt. Debuffs, die das Addon außerhalb des Kampfes gesehen hat, erkennt es im Kampf zusätzlich am Namen – dann kommen auch Warnung und Warnton.\n\n"
+    .. "|cffffd100Neu in 1.4.10: Eigene Gifte, Krankheiten und Magie|r\n"
+    .. "Die eigene Liste kannte bisher nur Bewegungs-Debuffs. Jetzt kannst du auch die Art angeben: /hh liste add Giftstachel gift (oder krankheit, magie, auch mit Zauber-ID). Der Debuff bekommt dann das Läutern-Symbol. Tipp: einmal außerhalb des Kampfes sehen lassen, dann erkennt das Addon ihn im Kampf auch an seinem Symbol.\n\n"
+    .. "|cffffd100Neu in 1.4.9: Krankheiten im Kampf|r\n"
     .. "Krankheiten und andere bannbare Debuffs bei Gruppenmitgliedern werden jetzt auch im Kampf angezeigt. Fehlt trotzdem etwas, zeigt /hh debuffs party1 (bis party4), was das Spiel meldet.\n\n"
     .. "|cffffd100Neu in 1.4.8: Eingehende Heilung|r\n"
     .. "Wie bei den Blizzard-Raidframes siehst du jetzt im Lebensbalken, wie viel Heilung unterwegs ist: hellgrün deine eigene, dunkler die der anderen Heiler. In der Gruppe und in den Raid-Kacheln. Zusätzlich steht die Heilung als grüne Zahl (+1250) gut sichtbar über dem Namen, bei jeder Größe und Breite. Beides abschaltbar im Menü unter „Anzeige“.\n\n"
@@ -152,7 +156,7 @@ local T_EN = {
   O_useCleanse = "Use Cleanse once learned",
   O_move = "Movement impairing effects (Blessing of Freedom)",
   O_hideEmpty = "Hide empty icons completely",
-  SEC_LIST = "Custom movement debuffs (exact in-game name or spell ID)", ADD = "Add", CLEAR = "Clear list", EMPTYLIST = "(no custom entries)",
+  SEC_LIST = "Custom debuffs (exact in-game name or spell ID; dispellable with type: Name poison/disease/magic)", ADD = "Add", CLEAR = "Clear list", EMPTYLIST = "(no custom entries)",
   LH_BOTH = "Paladin Debuffer is also active – warnings may appear twice. You can turn off the Purify module in the menu or disable Paladin Debuffer.",
   LANG = "Language:", LANG_auto = "Automatic (game language)", LANG_de = "Deutsch", LANG_en = "English",
   HPTEXT = "Health text:", HPTEXT_pct = "Percent (72%)", HPTEXT_num = "Numbers (3245 / 4512)", HPTEXT_both = "Numbers and percent",
@@ -176,7 +180,11 @@ local T_EN = {
   DISCORD_POPUP = "Discord server |cff4fb3ffForever-Addons|r\nHelp, bugs & ideas\n\nCopy the link with Ctrl+C and open it in your browser:",
   WN_TITLE = "What's new in Paladin Healer?", WN_CLOSE = "Close", WN_NEVER = "Don't show again",
   WN_HINT = "Open it again anytime with /hh new",
-  WN_TEXT = "|cffffd100New in 1.4.9: diseases in combat|r\n"
+  WN_TEXT = "|cffffd100New in 1.4.11: dispellable debuffs in combat|r\n"
+    .. "WoW Forever no longer lets addons read debuffs in combat. Now the game itself shows them on the Purify icon: debuff icon with remaining time and a colored border (poison green, disease brown, magic blue). Clicking dispels as usual. Debuffs the addon has seen out of combat are also recognized by name in combat, so warnings and sounds work for them too.\n\n"
+    .. "|cffffd100New in 1.4.10: custom poisons, diseases and magic|r\n"
+    .. "The custom list only knew movement debuffs so far. Now you can add the type: /hh list add Name poison (or disease, magic, also with a spell ID). The debuff then gets the Purify icon. Tip: let it show once out of combat, then the addon also recognizes it by its icon in combat.\n\n"
+    .. "|cffffd100New in 1.4.9: diseases in combat|r\n"
     .. "Diseases and other dispellable debuffs of party members now also show in combat. If something is still missing, /hh debuffs party1 (to party4) shows what the game reports.\n\n"
     .. "|cffffd100New in 1.4.8: Incoming heals|r\n"
     .. "Just like the Blizzard raid frames, the health bar now shows heals on the way: light green for yours, darker for other healers. In the party frames and the raid tiles. The amount is also shown as a green number (+1250) on top of the name, at any size and width. Both can be turned off in the menu under \"Display\".\n\n"
@@ -1592,6 +1600,8 @@ local function BuildRow(i, unit)
     b.glow:SetPoint("BOTTOMRIGHT", 2, -2)
   end
   r.move:SetPoint("LEFT", r.disp, "RIGHT", 5, 0)
+  -- NEU: Aura-Container unter dem Laeutern-Symbol (zeigt Debuffs auch im Kampf)
+  LH.AttachAuraBox(r.disp, unit)
 
   -- NEU 1.4.6: Segen-Symbol
   r.bless = MakeBlessIcon(r, "HeilHelferRow" .. i .. "Bless")
@@ -2470,7 +2480,8 @@ local function BuildOptions()
   local listFs = opt:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   local function RefreshList()
     local list = HeilHelferDB.custom
-    listFs:SetText(#list > 0 and ns.LH.CustomListText(list) or T.EMPTYLIST)
+    local lt = ns.LH.CustomListText(list)
+    listFs:SetText(lt ~= "" and lt or T.EMPTYLIST)
   end
   local add = CreateFrame("Button", nil, opt, "UIPanelButtonTemplate")
   add:SetSize(110, 22)
@@ -2496,6 +2507,7 @@ local function BuildOptions()
   clr:SetText(T.CLEAR)
   clr:SetScript("OnClick", function()
     HeilHelferDB.custom = {}
+    HeilHelferDB.customType, HeilHelferDB.customTypeLabel = {}, {}
     ns.LH.BuildMoveList()
     Dirty()
     RefreshList()
@@ -2722,7 +2734,9 @@ local function Help()
   Print("/hh groesse 1.2  – alles größer oder kleiner (0.5 bis 2)")
   Print("/hh check  – prüft, ob das Spiel die Lebenspunkte lesen lässt")
   Print("/hh debuffs  – zeigt, welche Debuffs auf dir erkannt werden")
+  Print("/hh container  – zeigt, ob die Aura-Container (Debuffs im Kampf) bereit sind")
   Print("/hh liste add Name  /  /hh liste weg Name  – eigene Bewegungs-Debuffs (Name oder Zauber-ID)")
+  Print("/hh liste add Name gift  /  krankheit  /  magie  – eigener bannbarer Debuff mit Art, z. B. /hh liste add Giftstachel gift")
   Print("/hh liste export  /  /hh liste import  – Liste teilen (eine Zeile zum Kopieren)")
   Print("/hh reset  – Fenster zurück an die Standardposition")
   Print("Wiederbeleben: Klick auf einen Toten wirkt Erlösung. Knopf „Wiederbeleben“ oder eigene Taste (Tastaturbelegung > Heil-Helfer) belebt den nächsten Toten.")
@@ -2874,8 +2888,8 @@ SlashCmdList.HEILHELFER = function(msg)
       ns.LH.RemoveCustom(name)
       Print((IS_DE and "Entfernt: " or "Removed: ") .. name)
     else
-      local list = HeilHelferDB.custom
-      Print(#list > 0 and ns.LH.CustomListText(list) or T.EMPTYLIST)
+      local lt = ns.LH.CustomListText(HeilHelferDB.custom)
+      Print(lt ~= "" and lt or T.EMPTYLIST)
     end
   elseif cmd == "debuffs" then
     local LH = ns.LH
@@ -2886,13 +2900,6 @@ SlashCmdList.HEILHELFER = function(msg)
     if an and an:match("^%d$") then an = "party" .. an end
     if an and an ~= "" and plain(UnitExists(an)) then du = an end
     Print("Einheit: " .. du .. " (" .. tostring(plain(try(UnitName, du)) or "?") .. ")")
-    local CUAx = C_UnitAuras
-    if CUAx and CUAx.GetUnitAuraInstanceIDs then
-      for _, f in ipairs({ "HARMFUL", "HARMFUL|RAID", "HARMFUL|RAID_PLAYER_DISPELLABLE" }) do
-        local ok, ids = pcall(CUAx.GetUnitAuraInstanceIDs, du, f)
-        Print(("Kennnummern %s: %s"):format(f, ok and type(ids) == "table" and tostring(#ids) or ("Fehler: " .. tostring(ids))))
-      end
-    end
     local st = lhState[du]
     if du ~= "player" or st then
       local okS, st2 = pcall(LH.ScanUnit, du)
@@ -2915,7 +2922,27 @@ SlashCmdList.HEILHELFER = function(msg)
     if not any then Print(IS_DE and "Keine Debuffs auf dir." or "No debuffs on you.") end
     Print("Im Kampf: " .. tostring(InCombatLockdown() and true or false))
     Print("Bannzauber: " .. tostring(LH.cache.disp) .. " | Segen der Freiheit gelernt: " .. tostring(LH.cache.freedom))
+    do
+      local sd, names = HeilHelferDB.seenDisp, {}
+      if type(sd) == "table" then for n, t in pairs(sd) do names[#names + 1] = n .. " (" .. t .. ")" end end
+      table.sort(names)
+      Print(("Gemerkte bannbare Debuffs (für den Kampf): %d%s"):format(#names, #names > 0 and (" – " .. table.concat(names, ", ", 1, math.min(#names, 12))) or ""))
+    end
     if lhErr then Print("|cffff5555Letzter Lesefehler: " .. lhErr .. "|r") end
+    Print("Version " .. VERSION)
+  elseif cmd == "container" then
+    -- Stand der Aura-Container (zeigen bannbare Debuffs auch im Kampf)
+    Print("Testbau: 5 (Aura-Container wie HealBot) – Im Kampf: " .. tostring(InCombatLockdown() and true or false))
+    for i, r in ipairs(rows) do
+      local d = r.disp
+      if d then
+        local c = d.auraBox
+        local st = c and ("|cff33ff33da|r, Einheit " .. tostring(c.lhUnit) .. ", Größe " .. tostring(c.lhSize)
+          .. ", Arten " .. tostring(c.lhSig) .. ", sichtbar " .. tostring(c:IsVisible()))
+          or ("|cffff5555fehlt|r " .. tostring(d.auraBoxErr or "(wird außerhalb des Kampfes gebaut)"))
+        Print(("Zeile %d (%s): Container %s"):format(i, tostring(d.unit), st))
+      end
+    end
     Print("Version " .. VERSION)
   elseif cmd == "check" then
     -- Zeigt, ob Forever die Lebenspunkte verraet

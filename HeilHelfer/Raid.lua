@@ -193,6 +193,8 @@ local function Decorate(b, secure)
     pcall(ic.count.SetFont, ic.count, STANDARD_TEXT_FONT, 8, "OUTLINE")
     if secure then ic:SetAttribute("useparent-unit", true) end
   end
+  -- NEU: Aura-Container unter dem Laeutern-Symbol (zeigt Debuffs auch im Kampf)
+  LH.AttachAuraBox(b.disp)
 
   if secure then
     b:RegisterForClicks("AnyUp", "AnyDown")
