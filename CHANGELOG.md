@@ -1,5 +1,16 @@
 # Paladin Healer (Heil-Helfer) – Changelog
 
+## 1.4.12
+- **Neu: Tooltip zeigt, was gebannt wird** (Vorschlag von Michael). Fährt man mit der Maus über das Läutern-Symbol (Läutern bzw. Reinigung des Glaubens), steht im Tooltip jetzt:
+  - der Zauber, der gewirkt wird,
+  - „Zu bannen:“ mit der Art in Farbe – Gift (grün), Krankheit (braun) oder Magie (blau),
+  - der Name des Debuffs,
+  - das Ziel (in Klassenfarbe),
+  - „+1 weiterer bannbarer Debuff“, wenn mehr als einer drauf ist.
+- Im Kampf, wenn WoW Forever dem Addon den Debuff verschweigt und nur der Aura-Container ihn zeigt, fragt der Tooltip das Spiel direkt nach dem ersten bannbaren Debuff und zeigt dessen Spiel-Tooltip (Name, Beschreibung, Art oben rechts).
+- Ein offener Tooltip aktualisiert sich, wenn sich der Debuff ändert.
+- Gilt für Gruppenanzeige und Raid-Kacheln. Der Tooltip lässt sich wie bisher im Menü unter „Tooltip beim Drüberfahren“ abschalten.
+
 ## 1.4.11
 - **Behoben: Bannbare Debuffs im Kampf.** WoW Forever lässt Addons im Kampf keine Debuffs mehr lesen („Auras cannot be accessed when secret“), auch nicht über die Kennnummern. Der Fix aus 1.4.9 konnte darum im Kampf nicht greifen. Jetzt zeigt das Spiel die bannbaren Debuffs selbst an: Auf jedem Läutern-Symbol (Gruppe und Raid) liegt ein Aura-Container des Spiels mit Debuff-Symbol, Restzeit und farbigem Rahmen je Art (Gift grün, Krankheit braun, Magie blau). Ein Klick bannt wie gewohnt. Die Schalter für Gift, Krankheit und Magie im Menü gelten auch hier.
 - Zusätzlich merkt sich das Addon jeden bannbaren Debuff, den es außerhalb des Kampfes gesehen hat, und fragt im Kampf gezielt nach seinem Namen. Bei diesen Debuffs kommen auch Warnung und Warnton im Kampf. `/hh debuffs` zeigt die gemerkten Debuffs.

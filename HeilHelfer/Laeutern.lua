@@ -8,10 +8,14 @@ local IS_DE = (GetLocale and GetLocale() == "deDE")
 local T_DE = {
   Poison = "Gift", Disease = "Krankheit", Magic = "Magie", UNKNOWN = "bannbar", Move = "verlangsamt",
   TIP_L = "Linksklick: %s", TIP_R = "Rechtsklick: %s", NOT_LEARNED = "Noch nicht gelernt",
+  TIP_WHAT = "Zu bannen:", TIP_TARGET = "Ziel: %s", TIP_MORE = "+%d weitere bannbare Debuffs",
+  TIP_ONE_MORE = "+1 weiterer bannbarer Debuff", TIP_NONE = "Gerade nichts zu bannen",
 }
 local T_EN = {
   Poison = "Poison", Disease = "Disease", Magic = "Magic", UNKNOWN = "dispellable", Move = "slowed",
   TIP_L = "Left-click: %s", TIP_R = "Right-click: %s", NOT_LEARNED = "Not learned yet",
+  TIP_WHAT = "Dispels:", TIP_TARGET = "Target: %s", TIP_MORE = "+%d more dispellable debuffs",
+  TIP_ONE_MORE = "+1 more dispellable debuff", TIP_NONE = "Nothing to dispel right now",
 }
 local T = {}
 for k, v in pairs(IS_DE and T_DE or T_EN) do T[k] = v end
@@ -1012,9 +1016,126 @@ local function Show(name)
   return name
 end
 
+-- NEU 1.4.12: Tooltip des Laeutern-Symbols zeigt, WAS gebannt wird:
+-- Name des Debuffs, Art (Gift/Krankheit/Magie in Farbe), Ziel und ob es
+-- noch mehr zu bannen gibt.
+local function DebuffName(unit, d)
+  if type(d) ~= "table" then return nil end
+  local n = plain(d.name)
+  if type(n) ~= "string" and type(d.aura) == "table" then n = plain(d.aura.name) end
+  if type(n) ~= "string" and type(d.aura) == "table" then
+    local id = plain(d.aura.spellId)
+    if type(id) == "number" then n = SpellNameByID(id) end
+  end
+  if type(n) ~= "string" and type(d.aura) == "table" then
+    local inst = plain(d.aura.auraInstanceID)
+    local m = inst and instMem[unit]
+    if m and type(m[inst]) == "table" then n = m[inst].n end
+  end
+  if type(n) ~= "string" or n == "" then return nil end
+  return n
+end
+
+-- Zeile mit Text, der im Kampf geheim sein kann: erst lesbar, sonst den
+-- geheimen Wert direkt ans Spiel geben (darf es anzeigen), sonst Ersatz.
+local function TipLine(text, raw, fallback, r, g, b)
+  if text then GameTooltip:AddLine(text, r, g, b); return true end
+  if raw ~= nil and pcall(GameTooltip.AddLine, GameTooltip, raw, r, g, b) then return true end
+  if fallback then GameTooltip:AddLine(fallback, r, g, b) end
+  return false
+end
+
+-- Spiel-eigenen Tooltip des Debuffs zeigen (klappt auch, wenn das Addon die
+-- Werte nicht lesen darf; das Spiel schreibt die Art oben rechts dazu).
+local function GameDebuffTip(unit, d)
+  local ok = false
+  if d and d.index then
+    ok = pcall(GameTooltip.SetUnitDebuff, GameTooltip, unit, d.index, d.filter)
+  end
+  if not ok and d and type(d.aura) == "table" and GameTooltip.SetUnitDebuffByAuraInstanceID then
+    local id = d.aura.auraInstanceID
+    if id then ok = pcall(GameTooltip.SetUnitDebuffByAuraInstanceID, GameTooltip, unit, id) end
+  end
+  if not ok and not d then
+    -- Im Kampf: Der Aura-Container zeigt den Debuff, das Addon kennt ihn
+    -- nicht. Das Spiel nach dem ersten Debuff fragen, den du bannen kannst.
+    ok = pcall(GameTooltip.SetUnitDebuff, GameTooltip, unit, 1, AURA_FILTER)
+  end
+  if ok then
+    local okN, n = pcall(GameTooltip.NumLines, GameTooltip)
+    n = okN and plain(n) or nil
+    if type(n) == "number" and n < 1 then ok = false end
+  end
+  return ok
+end
+
+local function TipTarget(unit)
+  local raw = try(UnitName, unit)
+  local nm = plain(raw)
+  if type(nm) ~= "string" then nm = nil end
+  local r, g, bl = 1, 1, 1
+  local _, cls = try(UnitClass, unit)
+  cls = plain(cls)
+  local cc = type(cls) == "string" and RAID_CLASS_COLORS and RAID_CLASS_COLORS[cls]
+  if cc then r, g, bl = cc.r, cc.g, cc.b end
+  if nm then
+    GameTooltip:AddLine(T.TIP_TARGET:format(nm), r, g, bl)
+  elseif raw ~= nil then
+    -- Name geheim: ohne Formatierung anhaengen lassen
+    if not pcall(GameTooltip.AddDoubleLine, GameTooltip, T.TIP_TARGET:format(""), raw, 0.8, 0.8, 0.8, r, g, bl) then
+      return
+    end
+  end
+end
+
+local function ShowDispTip(b)
+  local unit = b.unit or "player"
+  local d = b.data
+  local title = Show(cache.disp or SPELL.purify) or "?"
+  local name = DebuffName(unit, d)
+  local known = d and d.kind and d.kind ~= "?" and T[d.kind]
+
+  if d and (name or known) then
+    -- Eigene, kompakte Anzeige: Zauber, Art, Debuff, Ziel
+    local c = TYPE_COLOR[d.kind] or TYPE_COLOR["?"]
+    GameTooltip:SetText(title)
+    if not cache.disp then GameTooltip:AddLine(T.NOT_LEARNED, 1, 0.3, 0.3) end
+    GameTooltip:AddDoubleLine(T.TIP_WHAT, known or T.UNKNOWN, 1, 0.82, 0, c[1], c[2], c[3])
+    TipLine(name, type(d.aura) == "table" and d.aura.name or nil, "?", c[1], c[2], c[3])
+  elseif GameDebuffTip(unit, d) then
+    -- Spiel-Tooltip des Debuffs steht schon da; Zauber darunter nennen
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine(title, 1, 0.82, 0)
+    if not cache.disp then GameTooltip:AddLine(T.NOT_LEARNED, 1, 0.3, 0.3) end
+  else
+    GameTooltip:SetText(title)
+    if not cache.disp then GameTooltip:AddLine(T.NOT_LEARNED, 1, 0.3, 0.3) end
+    if not d then GameTooltip:AddLine(T.TIP_NONE, 0.6, 0.6, 0.6) end
+  end
+
+  TipTarget(unit)
+  local cnt = b.dataCount
+  if d and type(cnt) == "number" and cnt > 1 then
+    if cnt == 2 then GameTooltip:AddLine(T.TIP_ONE_MORE, 0.8, 0.8, 0.8)
+    else GameTooltip:AddLine(T.TIP_MORE:format(cnt - 1), 0.8, 0.8, 0.8) end
+  end
+  GameTooltip:AddLine(" ")
+  if cache.disp then GameTooltip:AddLine(T.TIP_L:format(Show(cache.disp)), 0.6, 0.8, 1) end
+  if cache.freedom then GameTooltip:AddLine(T.TIP_R:format(Show(SPELL.freedom)), 0.6, 0.8, 1) end
+end
+
 ShowTip = function(b)
   if not HeilHelferDB.tooltip then return end
   GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+  if b.kind == "disp" then
+    if not pcall(ShowDispTip, b) then
+      -- Sicherheitsnetz: nie ohne Tooltip dastehen
+      GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+      GameTooltip:SetText(Show(cache.disp or SPELL.purify) or "?")
+    end
+    GameTooltip:Show()
+    return
+  end
   local d = b.data
   local shown = false
   if d and d.index then
@@ -1025,17 +1146,10 @@ ShowTip = function(b)
     if id then shown = pcall(GameTooltip.SetUnitDebuffByAuraInstanceID, GameTooltip, b.unit, id) end
   end
   if not shown then
-    local title
-    if b.kind == "disp" then title = cache.disp or SPELL.purify else title = SPELL.freedom end
-    GameTooltip:SetText(Show(title) or "?")
-    if (b.kind == "disp" and not cache.disp) or (b.kind == "move" and not cache.freedom) then
-      GameTooltip:AddLine(T.NOT_LEARNED, 1, 0.3, 0.3)
-    end
+    GameTooltip:SetText(Show(SPELL.freedom) or "?")
+    if not cache.freedom then GameTooltip:AddLine(T.NOT_LEARNED, 1, 0.3, 0.3) end
   end
-  if b.kind == "disp" then
-    if cache.disp then GameTooltip:AddLine(T.TIP_L:format(Show(cache.disp)), 0.6, 0.8, 1) end
-    if cache.freedom then GameTooltip:AddLine(T.TIP_R:format(Show(SPELL.freedom)), 0.6, 0.8, 1) end
-  elseif cache.freedom then
+  if cache.freedom then
     GameTooltip:AddLine(T.TIP_L:format(Show(SPELL.freedom)), 0.6, 0.8, 1)
   end
   GameTooltip:Show()
@@ -1061,6 +1175,12 @@ end
 -- zu grosser Entfernung (dann mit Hinweis), statt unterdrueckt zu werden.
 local function DrawIconRaw(b, d, spell, known, enabled, unit, count)
   b.data = d
+  b.dataCount = count
+  -- NEU 1.4.12: offenen Tooltip mitziehen, wenn sich der Debuff aendert
+  if GameTooltip:IsOwned(b) and (b.tipAt or 0) < GetTime() then
+    b.tipAt = GetTime() + 0.5
+    pcall(ShowTip, b)
+  end
   local db = HeilHelferDB
   pcall(UpdateAuraBox, b, unit, enabled)
 

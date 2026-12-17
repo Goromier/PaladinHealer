@@ -8,7 +8,7 @@
 local ADDON, ns = ...
 local HH = CreateFrame("Frame", "HeilHelferCore")
 
-local VERSION = "1.4.11"
+local VERSION = "1.4.12"
 local DISCORD = "https://discord.gg/uEaAeNwx8R"
 
 -- Tastaturbelegung (Bindings.xml): naechsten Toten wiederbeleben
@@ -92,7 +92,9 @@ local T_DE = {
   DISCORD_POPUP = "Discord-Server |cff4fb3ffForever-Addons|r\nHilfe, Bugs & Ideen\n\nLink mit Strg+C kopieren und im Browser öffnen:",
   WN_TITLE = "Was ist neu im Heil-Helfer?", WN_CLOSE = "Schließen", WN_NEVER = "Nicht mehr anzeigen",
   WN_HINT = "Jederzeit wieder öffnen mit /hh neu",
-  WN_TEXT = "|cffffd100Neu in 1.4.11: Bannbare Debuffs im Kampf|r\n"
+  WN_TEXT = "|cffffd100Neu in 1.4.12: Tooltip zeigt, was gebannt wird|r\n"
+    .. "Fährst du mit der Maus über das Läutern-Symbol, steht im Tooltip jetzt der Name des Debuffs, seine Art in Farbe (Gift grün, Krankheit braun, Magie blau), das Ziel und ob es noch mehr zu bannen gibt.\n\n"
+    .. "|cffffd100Neu in 1.4.11: Bannbare Debuffs im Kampf|r\n"
     .. "WoW Forever lässt Addons im Kampf keine Debuffs mehr lesen. Jetzt zeigt das Spiel sie selbst auf dem Läutern-Symbol an: Debuff-Symbol mit Restzeit und farbigem Rahmen (Gift grün, Krankheit braun, Magie blau). Ein Klick bannt wie gewohnt. Debuffs, die das Addon außerhalb des Kampfes gesehen hat, erkennt es im Kampf zusätzlich am Namen – dann kommen auch Warnung und Warnton.\n\n"
     .. "|cffffd100Neu in 1.4.10: Eigene Gifte, Krankheiten und Magie|r\n"
     .. "Die eigene Liste kannte bisher nur Bewegungs-Debuffs. Jetzt kannst du auch die Art angeben: /hh liste add Giftstachel gift (oder krankheit, magie, auch mit Zauber-ID). Der Debuff bekommt dann das Läutern-Symbol. Tipp: einmal außerhalb des Kampfes sehen lassen, dann erkennt das Addon ihn im Kampf auch an seinem Symbol.\n\n"
@@ -180,7 +182,9 @@ local T_EN = {
   DISCORD_POPUP = "Discord server |cff4fb3ffForever-Addons|r\nHelp, bugs & ideas\n\nCopy the link with Ctrl+C and open it in your browser:",
   WN_TITLE = "What's new in Paladin Healer?", WN_CLOSE = "Close", WN_NEVER = "Don't show again",
   WN_HINT = "Open it again anytime with /hh new",
-  WN_TEXT = "|cffffd100New in 1.4.11: dispellable debuffs in combat|r\n"
+  WN_TEXT = "|cffffd100New in 1.4.12: tooltip shows what gets dispelled|r\n"
+    .. "Hover over the Purify icon: the tooltip now shows the debuff name, its type in color (poison green, disease brown, magic blue), the target and whether there is more to dispel.\n\n"
+    .. "|cffffd100New in 1.4.11: dispellable debuffs in combat|r\n"
     .. "WoW Forever no longer lets addons read debuffs in combat. Now the game itself shows them on the Purify icon: debuff icon with remaining time and a colored border (poison green, disease brown, magic blue). Clicking dispels as usual. Debuffs the addon has seen out of combat are also recognized by name in combat, so warnings and sounds work for them too.\n\n"
     .. "|cffffd100New in 1.4.10: custom poisons, diseases and magic|r\n"
     .. "The custom list only knew movement debuffs so far. Now you can add the type: /hh list add Name poison (or disease, magic, also with a spell ID). The debuff then gets the Purify icon. Tip: let it show once out of combat, then the addon also recognizes it by its icon in combat.\n\n"
