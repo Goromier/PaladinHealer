@@ -1007,6 +1007,171 @@ local function UpdateAuraBox(b, unit, enabled)
   end
 end
 
+------------------------------------------------------------
+-- NEU 1.4.13: Warnzeile "LÄUTERN: Name" im Kampf – vom Spiel gezeigt.
+-- Im Kampf verschweigt WoW Forever dem Addon fast alle Debuffs. Auch die
+-- Abfrage nach Namen (seit 1.4.11) liefert nur Debuffs, die das Spiel nie
+-- geheim haelt – ein Gift wie das der Giftigen Seuchenfledermaus gehoert
+-- nicht dazu. Darum kam im Kampf keine Warnung, obwohl das Laeutern-Symbol
+-- (Aura-Container) das Gift zeigte.
+-- Loesung wie beim Laeutern-Symbol: Fuer dich und party1-4 liegt je ein
+-- Aura-Container an der Warnung. Text und Symbol der Warnzeile haengen am
+-- Aura-Knopf, den das Spiel NUR zeigt, wenn ein bannbarer Debuff da ist.
+-- Das Addon liest dabei nichts zurueck. Im Schlachtzug sind party1-4 deine
+-- eigene Gruppe.
+------------------------------------------------------------
+local WARN_UNITS = { "player", "party1", "party2", "party3", "party4" }
+local WARN_ROW_H = 27
+local WARN_ICON = 22
+local warnBoxes, warnHolder = {}, nil
+local warnDiag = { built = 0, shows = 0 }
+
+local function OnWarnShow(c)
+  warnDiag.shows = warnDiag.shows + 1
+  warnDiag.last = GetTime()
+  warnDiag.lastUnit = c.lhUnit
+  -- Warnton: nur wenn die Zeile gerade gewollt ist (Container an)
+  if c.lhShown and ns.LH.onWarnShow then pcall(ns.LH.onWarnShow, c.lhUnit) end
+end
+
+local function BuildWarnBox(holder, k, unit, types, sig)
+  local ok, c = pcall(CreateFrame, "AuraContainer", nil, holder, "CustomAuraContainerTemplate")
+  if not ok or not c or type(c.AddAuraGroup) ~= "function" then
+    warnDiag.err = "CreateFrame: " .. tostring(c)
+    return nil
+  end
+  local colorMap
+  if CreateColor then
+    colorMap = {}
+    for t, rgb in pairs(AURA_COLORS) do colorMap[t] = CreateColor(rgb[1], rgb[2], rgb[3]) end
+  end
+  local y = -(k - 1) * WARN_ROW_H
+  c.lhUnit, c.lhSig, c.lhShown, c.lhLabel = unit, sig, false, ""
+  local okB, err = pcall(function()
+    c:Hide()
+    c:ClearAllPoints()
+    c:SetPoint("TOP", holder, "TOP", 0, y)
+    c:SetSize(WARN_ICON, WARN_ICON)
+    if c.SetMouseClickEnabled then c:SetMouseClickEnabled(false) end
+    if c.SetMouseMotionEnabled then c:SetMouseMotionEnabled(false) end
+    c:SetUnit(unit)
+    c:AddAuraGroup("warn", AURA_FILTER, {
+      maxFrameCount = 1,
+      candidateFilters = { includeDispelTypes = types },
+      layout = { elementWidth = WARN_ICON, elementHeight = WARN_ICON, elementSpacing = 0, lineSpacing = 0,
+                 groupSpacing = 0, elementSpacingX = 0, elementSpacingY = 0, gapX = 0 },
+      initializeFrame = function(f)
+        pcall(function()
+          f:SetSize(WARN_ICON, WARN_ICON)
+          if f.SetMouseClickEnabled then f:SetMouseClickEnabled(false) end
+          if f.SetMouseMotionEnabled then f:SetMouseMotionEnabled(false) end
+          if f.lhText then return end
+          -- Text gehoert zum Aura-Knopf (nur sichtbar, wenn das Spiel ihn
+          -- zeigt), steht aber mittig in der Warnung
+          local fs = f:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+          pcall(fs.SetFont, fs, STANDARD_TEXT_FONT, 22, "OUTLINE")
+          fs:SetTextColor(1, 0.85, 0.2)
+          fs:ClearAllPoints()
+          fs:SetPoint("TOP", holder, "TOP", (WARN_ICON + 6) / 2, y)
+          pcall(fs.SetText, fs, c.lhLabel or "")
+          f.lhText = fs
+          c.lhText = fs
+          -- Debuff-Symbol links neben dem Text, Rahmen in der Farbe der Art
+          local bd = f:CreateTexture(nil, "BACKGROUND")
+          bd:SetSize(WARN_ICON, WARN_ICON)
+          bd:SetPoint("RIGHT", fs, "LEFT", -6, 0)
+          bd:SetColorTexture(1, 1, 1, 1)
+          local opt = { customDispelColorMap = colorMap }
+          if Enum and Enum.CustomAuraButtonDispelTypeTextureStyle then
+            opt.style = Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset
+          end
+          if f.AddDispelTypeTexture then pcall(f.AddDispelTypeTexture, f, bd, opt)
+          elseif f.SetAuraBorder then pcall(f.SetAuraBorder, f, bd, opt) end
+          local ic = f:CreateTexture(nil, "ARTWORK")
+          ic:SetPoint("TOPLEFT", bd, "TOPLEFT", 2, -2)
+          ic:SetPoint("BOTTOMRIGHT", bd, "BOTTOMRIGHT", -2, 2)
+          ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+          if f.SetIcon then pcall(f.SetIcon, f, ic) end
+          -- Warnton (wenn das Spiel uns das Auftauchen meldet)
+          f:HookScript("OnShow", function() OnWarnShow(c) end)
+        end)
+      end,
+    })
+    c:SetEnabled(true)
+  end)
+  if not okB then
+    pcall(c.Hide, c)
+    warnDiag.err = tostring(err)
+    return nil
+  end
+  warnDiag.built = warnDiag.built + 1
+  warnDiag.err = nil
+  return c
+end
+
+-- parent: Warnrahmen; anchor: Zeile, unter der die Warnzeilen beginnen.
+-- o.enabled: Warnung an und Laeutern gelernt; o.labels[unit]: Text;
+-- o.suppress[unit]: Addon zeigt fuer diese Person schon eine Warnung;
+-- o.alpha: Blinken wie die normale Warnung.
+local function UpdateWarnBoxes(parent, anchor, o)
+  if not parent then return end
+  if not warnHolder then
+    warnHolder = CreateFrame("Frame", nil, parent)
+    warnHolder:SetSize(1, 1)
+  end
+  if warnHolder.lhAnchor ~= anchor then
+    warnHolder.lhAnchor = anchor
+    warnHolder:ClearAllPoints()
+    warnHolder:SetPoint("TOP", anchor, "BOTTOM", 0, -3)
+  end
+  local combat = InCombatLockdown() and true or false
+  if not combat then
+    local types, sig = AuraTypes()
+    if not cache.disp then sig = "" end
+    for k, unit in ipairs(WARN_UNITS) do
+      local c = warnBoxes[k]
+      if not c or c.lhSig ~= sig then
+        RetireAuraBox(c)
+        warnBoxes[k] = nil
+        if sig ~= "" then warnBoxes[k] = BuildWarnBox(warnHolder, k, unit, types, sig) end
+      end
+    end
+  end
+  for k, unit in ipairs(WARN_UNITS) do
+    local c = warnBoxes[k]
+    if c then
+      local label = o.labels and o.labels[unit] or ""
+      if c.lhLabel ~= label then
+        c.lhLabel = label
+        if c.lhText then pcall(c.lhText.SetText, c.lhText, label) end
+      end
+      if c.lhText and o.alpha then pcall(c.lhText.SetAlpha, c.lhText, o.alpha) end
+      local ex = UnitExists(unit)
+      local exists = plain(ex)
+      if exists == nil and ex ~= nil then exists = true end -- geheim: lieber zeigen
+      local want = (o.enabled and combat and exists and not (o.suppress and o.suppress[unit])) and true or false
+      if c.lhShown ~= want then
+        c.lhShown = want
+        if want then
+          pcall(c.Show, c)
+          if c.UpdateAllAuras then pcall(c.UpdateAllAuras, c) end
+        else
+          pcall(c.Hide, c)
+        end
+      end
+    end
+  end
+end
+
+local function WarnBoxStatus()
+  local out = {}
+  for k, unit in ipairs(WARN_UNITS) do
+    local c = warnBoxes[k]
+    out[#out + 1] = unit .. "=" .. (c and (c.lhShown and "an" or "bereit") or "fehlt")
+  end
+  return table.concat(out, ", "), warnDiag
+end
+
 local function Show(name)
   if not FORCED or not name then return name end
   local tbl = SPELL_SHOW[IS_DE and "de" or "en"]
@@ -1365,6 +1530,7 @@ ns.LH = { SetLanguage = SetLanguage,
   ResolveSpells = ResolveSpells, BuildMoveList = BuildMoveList, RefreshCache = RefreshCache,
   ScanUnit = ScanUnit, MakeIcon = MakeIcon, DrawIcon = DrawIcon,
   AttachAuraBox = AttachAuraBox,
+  UpdateWarnBoxes = UpdateWarnBoxes, WarnBoxStatus = WarnBoxStatus, WARN_UNITS = WARN_UNITS,
   IsBoss = IsBoss, ProcGlow = ProcGlow, NoteAuraUpdate = NoteAuraUpdate,
   AddCustom = AddCustom, RemoveCustom = RemoveCustom,
   GetAura = GetAura, Classify = Classify, CustomListText = CustomListText, LossOfControlMove = LossOfControlMove,

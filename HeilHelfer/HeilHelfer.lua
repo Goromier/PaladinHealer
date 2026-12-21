@@ -8,7 +8,7 @@
 local ADDON, ns = ...
 local HH = CreateFrame("Frame", "HeilHelferCore")
 
-local VERSION = "1.4.12"
+local VERSION = "1.4.13"
 local DISCORD = "https://discord.gg/uEaAeNwx8R"
 
 -- Tastaturbelegung (Bindings.xml): naechsten Toten wiederbeleben
@@ -92,7 +92,9 @@ local T_DE = {
   DISCORD_POPUP = "Discord-Server |cff4fb3ffForever-Addons|r\nHilfe, Bugs & Ideen\n\nLink mit Strg+C kopieren und im Browser öffnen:",
   WN_TITLE = "Was ist neu im Heil-Helfer?", WN_CLOSE = "Schließen", WN_NEVER = "Nicht mehr anzeigen",
   WN_HINT = "Jederzeit wieder öffnen mit /hh neu",
-  WN_TEXT = "|cffffd100Neu in 1.4.12: Tooltip zeigt, was gebannt wird|r\n"
+  WN_TEXT = "|cffffd100Behoben in 1.4.13: Bann-Warnung im Kampf|r\n"
+    .. "Im Kampf kam bei Gift, Krankheit oder Magie oft keine Warnung „LÄUTERN: Name“, obwohl das Läutern-Symbol den Debuff zeigte. WoW Forever verschweigt dem Addon im Kampf fast alle Debuffs. Jetzt blendet das Spiel die Warnzeile selbst ein (mit Debuff-Symbol), für dich und deine Gruppe – auch im Schlachtzug für deine eigene Gruppe. Warnton inklusive.\n\n"
+    .. "|cffffd100Neu in 1.4.12: Tooltip zeigt, was gebannt wird|r\n"
     .. "Fährst du mit der Maus über das Läutern-Symbol, steht im Tooltip jetzt der Name des Debuffs, seine Art in Farbe (Gift grün, Krankheit braun, Magie blau), das Ziel und ob es noch mehr zu bannen gibt.\n\n"
     .. "|cffffd100Neu in 1.4.11: Bannbare Debuffs im Kampf|r\n"
     .. "WoW Forever lässt Addons im Kampf keine Debuffs mehr lesen. Jetzt zeigt das Spiel sie selbst auf dem Läutern-Symbol an: Debuff-Symbol mit Restzeit und farbigem Rahmen (Gift grün, Krankheit braun, Magie blau). Ein Klick bannt wie gewohnt. Debuffs, die das Addon außerhalb des Kampfes gesehen hat, erkennt es im Kampf zusätzlich am Namen – dann kommen auch Warnung und Warnton.\n\n"
@@ -182,7 +184,9 @@ local T_EN = {
   DISCORD_POPUP = "Discord server |cff4fb3ffForever-Addons|r\nHelp, bugs & ideas\n\nCopy the link with Ctrl+C and open it in your browser:",
   WN_TITLE = "What's new in Paladin Healer?", WN_CLOSE = "Close", WN_NEVER = "Don't show again",
   WN_HINT = "Open it again anytime with /hh new",
-  WN_TEXT = "|cffffd100New in 1.4.12: tooltip shows what gets dispelled|r\n"
+  WN_TEXT = "|cffffd100Fixed in 1.4.13: dispel warning in combat|r\n"
+    .. "In combat the \"PURIFY: name\" warning was often missing for poison, disease or magic, even though the Purify icon showed the debuff. WoW Forever hides almost all debuffs from addons in combat. Now the game itself shows the warning line (with the debuff icon) for you and your party – in raids for your own group. Sound included.\n\n"
+    .. "|cffffd100New in 1.4.12: tooltip shows what gets dispelled|r\n"
     .. "Hover over the Purify icon: the tooltip now shows the debuff name, its type in color (poison green, disease brown, magic blue), the target and whether there is more to dispel.\n\n"
     .. "|cffffd100New in 1.4.11: dispellable debuffs in combat|r\n"
     .. "WoW Forever no longer lets addons read debuffs in combat. Now the game itself shows them on the Purify icon: debuff icon with remaining time and a colored border (poison green, disease brown, magic blue). Clicking dispels as usual. Debuffs the addon has seen out of combat are also recognized by name in combat, so warnings and sounds work for them too.\n\n"
@@ -2092,7 +2096,7 @@ local function DrawRow(r, now, warns)
   local s1 = LH.DrawIcon(r.disp, st.disp, LH.cache.disp, LH.cache.disp ~= nil, dispOn, u, st.dispCount)
   local s2 = LH.DrawIcon(r.move, st.move, LH.SPELL.freedom, (LH.cache.freedom or testMode) and true or false, moveOn, u)
   local suffix = { far = T.FAR, cd = T.CD }
-  if s1 then warns[#warns + 1] = { key = u .. ":disp", kind = "disp", boss = LH.IsBoss(st.disp), pct = 2, text = T.W_DISP:format(label) .. (suffix[s1] or "") } end
+  if s1 then warns[#warns + 1] = { key = u .. ":disp", kind = "disp", unit = u, boss = LH.IsBoss(st.disp), pct = 2, text = T.W_DISP:format(label) .. (suffix[s1] or "") } end
   if s2 then warns[#warns + 1] = { key = u .. ":move", kind = "move", boss = LH.IsBoss(st.move), pct = 2, text = T.W_MOVE:format(label) .. (suffix[s2] or "") } end
 end
 
@@ -2192,6 +2196,51 @@ local function DrawSecretWarns(list)
   end
 end
 
+-- NEU 1.4.13: Bann-Warnung im Kampf. Das Addon sieht die meisten Debuffs im
+-- Kampf nicht mehr; die Zeilen "LÄUTERN: Name" zeigt dann das Spiel selbst
+-- (Aura-Container, siehe Laeutern.lua). Fuer Personen, bei denen das Addon
+-- den Debuff doch lesen kann, bleibt die normale Warnzeile (keine doppelte).
+local lastDispSoundAt, warnNames = 0, {}
+local function DrawCombatDispWarns(now, plainW)
+  local db, LH = HeilHelferDB, ns.LH
+  if not LH.UpdateWarnBoxes then return end
+  -- unter der letzten sichtbaren Warnzeile anfangen
+  local anchor = warnFrame.text
+  if warnFrame.sec then
+    for k = #warnFrame.sec, 1, -1 do
+      if warnFrame.sec[k]:IsShown() then anchor = warnFrame.sec[k] break end
+    end
+  end
+  local labels, suppress = {}, {}
+  for k, u in ipairs(LH.WARN_UNITS) do
+    local n = plain(try(UnitName, u))
+    if type(n) == "string" and n ~= "" then warnNames[u] = n end
+    if not plain(UnitExists(u)) and not InCombatLockdown() then warnNames[u] = nil end
+    local label = warnNames[u] or (u == "player" and T.ME or T.PARTY:format(k - 1))
+    labels[u] = T.W_DISP:format(label)
+    -- wie die normale Warnung: nur fuer angezeigte Personen
+    if (u == "player" and not db.showSelf) or (u ~= "player" and not db.showParty) then suppress[u] = true end
+    for _, w in ipairs(plainW) do
+      if w.kind == "disp" and w.unit and (w.unit == u or plain(try(UnitIsUnit, w.unit, u))) then
+        suppress[u] = true
+        break
+      end
+    end
+  end
+  local enabled = db.warn and db.lhEnabled and (LH.cache.disp ~= nil) and not testMode
+  LH.UpdateWarnBoxes(warnFrame, anchor, { enabled = enabled and true or false, labels = labels,
+    suppress = suppress, alpha = 0.7 + 0.3 * math.sin(now * 6) })
+end
+
+-- Das Spiel zeigt eine Kampf-Warnzeile: Warnton (hoechstens alle 3 Sekunden)
+ns.LH.onWarnShow = function()
+  local db, now = HeilHelferDB, GetTime()
+  if not (db and db.warn and db.sound) then return end
+  if now - lastDispSoundAt < 3 then return end
+  lastDispSoundAt = now
+  PlayWarnSound({ disp = true }, db.soundByType)
+end
+
 local function Redraw()
   local now = GetTime()
   pcall(UpdateFrame)
@@ -2227,6 +2276,8 @@ local function Redraw()
     warnFrame.text:SetText("")
   end
   pcall(DrawSecretWarns, db.warn and secretW or EMPTY)
+  local okW, errW = pcall(DrawCombatDispWarns, now, plainW)
+  if not okW and not firstErr then firstErr = errW end
 
   -- Warnton nur fuer lesbare Warnungen (bei geheimen weiss das Addon nicht, ob sie zu sehen sind)
   local keys, isNew, kinds = {}, false, {}
@@ -2234,6 +2285,8 @@ local function Redraw()
     keys[w.key] = true
     if not lastKeys[w.key] then isNew = true; kinds[w.kind or "heal"] = true end
   end
+  -- FIX 1.4.13: kein zweiter Ton, wenn die Kampf-Warnzeile ihn gerade gespielt hat
+  if isNew and not kinds.heal and not kinds.move and now - lastDispSoundAt < 1.5 then isNew = false end
   if isNew and db.warn and db.sound then PlayWarnSound(kinds, db.soundByType) end
   lastKeys = keys
 
@@ -2937,6 +2990,12 @@ SlashCmdList.HEILHELFER = function(msg)
   elseif cmd == "container" then
     -- Stand der Aura-Container (zeigen bannbare Debuffs auch im Kampf)
     Print("Testbau: 5 (Aura-Container wie HealBot) – Im Kampf: " .. tostring(InCombatLockdown() and true or false))
+    if ns.LH.WarnBoxStatus then
+      local txt, dg = ns.LH.WarnBoxStatus()
+      Print(("Kampf-Warnzeilen: %s | vom Spiel gezeigt: %d%s%s"):format(txt, dg.shows or 0,
+        dg.last and (" (zuletzt vor %.0f s, %s)"):format(GetTime() - dg.last, tostring(dg.lastUnit)) or "",
+        dg.err and (" |cffff5555Fehler: " .. tostring(dg.err) .. "|r") or ""))
+    end
     for i, r in ipairs(rows) do
       local d = r.disp
       if d then

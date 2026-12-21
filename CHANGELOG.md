@@ -1,5 +1,13 @@
 # Paladin Healer (Heil-Helfer) – Changelog
 
+## 1.4.13
+- **Behoben: Keine Warnung „LÄUTERN: Name“ im Kampf** (gemeldet von Michael, mit Video). Außerhalb des Kampfes kam die Warnung bei Gift, im Kampf nicht – obwohl das Läutern-Symbol das Gift zeigte. Ursache: WoW Forever verschweigt dem Addon im Kampf fast alle Debuffs. Auch die Abfrage nach dem Namen (seit 1.4.11) liefert nur Debuffs, die das Spiel nie geheim hält; das Gift der Giftigen Seuchenfledermaus gehört nicht dazu.
+- Jetzt zeigt das Spiel die Warnzeile selbst: Für dich und party1–4 (im Schlachtzug deine eigene Gruppe) liegt an der Warnung ein Aura-Container. Text und Debuff-Symbol (Rahmen in der Farbe der Art) erscheinen nur, wenn das Spiel einen bannbaren Debuff meldet. Kennt das Addon den Debuff selbst, bleibt die normale Warnzeile – nichts doppelt.
+- Warnton auch für diese Zeilen (höchstens alle 3 Sekunden, kein Doppel-Ton).
+- Es gelten die Schalter für Warnung, Warnton, Gift/Krankheit/Magie sowie „Mich selbst anzeigen“ und „Gruppenmitglieder anzeigen“.
+- `/hh container` zeigt zusätzlich die Kampf-Warnzeilen und wie oft das Spiel eine gezeigt hat.
+- Grenze: Zusätze wie „(zu weit weg)“ oder „(Abklingzeit)“ und rote Boss-Debuffs gibt es bei diesen Zeilen nicht, weil das Addon den Debuff dabei nicht kennt.
+
 ## 1.4.12
 - **Neu: Tooltip zeigt, was gebannt wird** (Vorschlag von Michael). Fährt man mit der Maus über das Läutern-Symbol (Läutern bzw. Reinigung des Glaubens), steht im Tooltip jetzt:
   - der Zauber, der gewirkt wird,
