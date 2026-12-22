@@ -1024,16 +1024,11 @@ local WARN_UNITS = { "player", "party1", "party2", "party3", "party4" }
 local WARN_ROW_H = 27
 local WARN_ICON = 22
 local warnBoxes, warnHolder = {}, nil
-local warnDiag = { built = 0, shows = 0 }
+local warnDiag = {}
 
-local function OnWarnShow(c)
-  warnDiag.shows = warnDiag.shows + 1
-  warnDiag.last = GetTime()
-  warnDiag.lastUnit = c.lhUnit
-  -- Warnton: nur wenn die Zeile gerade gewollt ist (Container an)
-  if c.lhShown and ns.LH.onWarnShow then pcall(ns.LH.onWarnShow, c.lhUnit) end
-end
-
+-- Hinweis: An die Aura-Knoepfe darf kein Skript (OnShow). Das Spiel lehnt es
+-- ab, weil es verraten wuerde, ob ein Debuff da ist. Den Ton macht darum
+-- Bannton.lua.
 local function BuildWarnBox(holder, k, unit, types, sig)
   local ok, c = pcall(CreateFrame, "AuraContainer", nil, holder, "CustomAuraContainerTemplate")
   if not ok or not c or type(c.AddAuraGroup) ~= "function" then
@@ -1092,8 +1087,6 @@ local function BuildWarnBox(holder, k, unit, types, sig)
           ic:SetPoint("BOTTOMRIGHT", bd, "BOTTOMRIGHT", -2, 2)
           ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
           if f.SetIcon then pcall(f.SetIcon, f, ic) end
-          -- Warnton (wenn das Spiel uns das Auftauchen meldet)
-          f:HookScript("OnShow", function() OnWarnShow(c) end)
         end)
       end,
     })
@@ -1104,7 +1097,6 @@ local function BuildWarnBox(holder, k, unit, types, sig)
     warnDiag.err = tostring(err)
     return nil
   end
-  warnDiag.built = warnDiag.built + 1
   warnDiag.err = nil
   return c
 end
@@ -1534,5 +1526,5 @@ ns.LH = { SetLanguage = SetLanguage,
   IsBoss = IsBoss, ProcGlow = ProcGlow, NoteAuraUpdate = NoteAuraUpdate,
   AddCustom = AddCustom, RemoveCustom = RemoveCustom,
   GetAura = GetAura, Classify = Classify, CustomListText = CustomListText, LossOfControlMove = LossOfControlMove,
-  plain = plain,
+  plain = plain, try = try, DispCandidates = DispCandidates, AuraTypes = AuraTypes,
 }
