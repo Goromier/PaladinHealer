@@ -598,7 +598,7 @@ local function DrawTile(b, now, warns, seen)
     end
   end
   local suffix = { far = A.T.FAR, cd = A.T.CD }
-  if s1 then warns[#warns + 1] = { key = key .. ":disp", kind = "disp", unit = u, boss = LH.IsBoss(st.disp), pct = 2, text = A.T.W_DISP:format(label) .. (suffix[s1] or "") } end
+  if s1 then warns[#warns + 1] = { key = key .. ":disp", kind = "disp", unit = u, d = st.disp, boss = LH.IsBoss(st.disp), pct = 2, text = A.T.W_DISP:format(label) .. (suffix[s1] or "") } end
   if s2 then warns[#warns + 1] = { key = key .. ":move", kind = "move", boss = LH.IsBoss(st.move), pct = 2, text = A.T.W_MOVE:format(label) .. (suffix[s2] or "") } end
 end
 

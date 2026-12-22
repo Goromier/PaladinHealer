@@ -8,7 +8,7 @@
 local ADDON, ns = ...
 local HH = CreateFrame("Frame", "HeilHelferCore")
 
-local VERSION = "1.4.13"
+local VERSION = "1.4.14"
 local DISCORD = "https://discord.gg/uEaAeNwx8R"
 
 -- Tastaturbelegung (Bindings.xml): naechsten Toten wiederbeleben
@@ -92,7 +92,10 @@ local T_DE = {
   DISCORD_POPUP = "Discord-Server |cff4fb3ffForever-Addons|r\nHilfe, Bugs & Ideen\n\nLink mit Strg+C kopieren und im Browser öffnen:",
   WN_TITLE = "Was ist neu im Heil-Helfer?", WN_CLOSE = "Schließen", WN_NEVER = "Nicht mehr anzeigen",
   WN_HINT = "Jederzeit wieder öffnen mit /hh neu",
-  WN_TEXT = "|cffffd100Behoben in 1.4.13: Bann-Warnung im Kampf|r\n"
+  WN_TEXT = "|cffffd100Behoben in 1.4.14: Warnton und Segen-Anzeige im Kampf|r\n"
+    .. "Der Warnton beim Läutern blieb im Kampf stumm. Jetzt spielt das Spiel den Ton selbst: Das Addon meldet dafür schon vor dem Kampf alle bekannten Gifte, Krankheiten und Magie-Debuffs an.\n"
+    .. "Die Segen-Symbole leuchten nicht mehr alle auf, wenn das Spiel dem Addon die Buffs gerade verschweigt. Dann bleibt der letzte sichere Stand stehen.\n\n"
+    .. "|cffffd100Behoben in 1.4.13: Bann-Warnung im Kampf|r\n"
     .. "Im Kampf kam bei Gift, Krankheit oder Magie oft keine Warnung „LÄUTERN: Name“, obwohl das Läutern-Symbol den Debuff zeigte. WoW Forever verschweigt dem Addon im Kampf fast alle Debuffs. Jetzt blendet das Spiel die Warnzeile selbst ein (mit Debuff-Symbol), für dich und deine Gruppe – auch im Schlachtzug für deine eigene Gruppe. Warnton inklusive.\n\n"
     .. "|cffffd100Neu in 1.4.12: Tooltip zeigt, was gebannt wird|r\n"
     .. "Fährst du mit der Maus über das Läutern-Symbol, steht im Tooltip jetzt der Name des Debuffs, seine Art in Farbe (Gift grün, Krankheit braun, Magie blau), das Ziel und ob es noch mehr zu bannen gibt.\n\n"
@@ -184,7 +187,10 @@ local T_EN = {
   DISCORD_POPUP = "Discord server |cff4fb3ffForever-Addons|r\nHelp, bugs & ideas\n\nCopy the link with Ctrl+C and open it in your browser:",
   WN_TITLE = "What's new in Paladin Healer?", WN_CLOSE = "Close", WN_NEVER = "Don't show again",
   WN_HINT = "Open it again anytime with /hh new",
-  WN_TEXT = "|cffffd100Fixed in 1.4.13: dispel warning in combat|r\n"
+  WN_TEXT = "|cffffd100Fixed in 1.4.14: warning sound and blessing icons in combat|r\n"
+    .. "The dispel warning sound stayed silent in combat. Now the game plays it: before combat, the addon registers all known poisons, diseases and magic debuffs.\n"
+    .. "The blessing icons no longer all light up while the game hides buffs from the addon. The last reliable state is kept instead.\n\n"
+    .. "|cffffd100Fixed in 1.4.13: dispel warning in combat|r\n"
     .. "In combat the \"PURIFY: name\" warning was often missing for poison, disease or magic, even though the Purify icon showed the debuff. WoW Forever hides almost all debuffs from addons in combat. Now the game itself shows the warning line (with the debuff icon) for you and your party – in raids for your own group. Sound included.\n\n"
     .. "|cffffd100New in 1.4.12: tooltip shows what gets dispelled|r\n"
     .. "Hover over the Purify icon: the tooltip now shows the debuff name, its type in color (poison green, disease brown, magic blue), the target and whether there is more to dispel.\n\n"
@@ -1108,7 +1114,9 @@ local function ScanBless(u)
   if secret and not next(found) then return nil end
   -- FIX 1.4.7: Im Kampf liefert WoW Forever die Buffs oft gar nicht. Dann
   -- nicht "fehlt" melden, sondern den letzten lesbaren Stand behalten.
-  if not next(found) and InCombatLockdown() then return nil end
+  -- FIX: "kein Segen gefunden" gilt nur, wenn das Spiel Auren gerade wirklich
+  -- lesen laesst (nicht nur "ich bin nicht im Kampf", siehe Bannton.lua).
+  if not next(found) and not ns.BannTon.Readable(u) then return nil end
   return found
 end
 
@@ -1255,6 +1263,13 @@ local function DrawBless(r, now, dead, offline, fake)
     found = blessState[u] or nil
     b.unknown = (blessState[u] == false)
     want = WantedBless(u, found)
+    -- FIX: Haelt das Spiel den Namen geheim, kennt das Addon den gemerkten
+    -- Segen nicht und nahm einen nach Klasse, der dann als fehlend leuchtete.
+    if b.boundKey and not UnitKey(u) then want = b.boundKey end
+    -- Fremder Segen laut Merkzettel abgelaufen, aber gerade nicht lesbar: er
+    -- kann erneuert worden sein, also nicht als fehlend melden.
+    local f = found and found[want]
+    if f and not f.mine and f.ex and f.ex <= now and not ns.BannTon.Readable(u) then b.unknown = true end
   end
   b.want = want
   if not fake and want ~= b.boundKey and not InCombatLockdown() then BindBless(b, u, want) end
@@ -1351,14 +1366,36 @@ local function ScanAura()
   end
   if secret then return nil end
   -- FIX 1.4.7: im Kampf keine Aura gefunden = vermutlich nur nicht lesbar
-  if InCombatLockdown() then return nil end
+  if not ns.BannTon.Readable("player") then return nil end
   return { active = nil }
+end
+
+-- Eigenen Segen im Kampf gewirkt: Das Spiel zeigt dem Addon den neuen Buff
+-- nicht. Darum merken, dass er drauf ist (ohne Restzeit), sonst leuchtete er
+-- nach Ablauf des alten. Grosse Segen gelten fuer die ganze Klasse.
+function ns.NoteOwnBless(target, spellID)
+  local n = type(spellID) == "number" and SpellNameByID(spellID)
+  local k = n and BlessNames()[n]
+  if not k then return end
+  local greater = n == ActionName(ACTION_BY_KEY["g" .. k])
+  local cls
+  for _, u in ipairs(UNITS) do
+    if UnitKey(u) == target then cls = plain(select(2, UnitClass(u))) end
+  end
+  for _, u in ipairs(UNITS) do
+    if plain(UnitExists(u)) and (UnitKey(u) == target or (greater and cls and plain(select(2, UnitClass(u))) == cls)) then
+      local st = {}
+      for key, e in pairs(blessState[u] or {}) do if not e.mine then st[key] = e end end
+      st[k] = { mine = true }
+      blessState[u] = st
+    end
+  end
 end
 
 -- FIX 1.4.7: Im (Boss-)Kampf liefert WoW Forever oft nur einen Teil der Buffs.
 -- Dann gilt: Was vorher da war, bleibt bis zum gemerkten Ablauf stehen.
 local function MergeBless(old, new, u)
-  if type(new) ~= "table" or type(old) ~= "table" or not InCombatLockdown() then return new end
+  if type(new) ~= "table" or type(old) ~= "table" or ns.BannTon.Readable(u) then return new end
   if plain(try(UnitIsDeadOrGhost, u)) then return new end
   local now = GetTime()
   for k, e in pairs(old) do
@@ -1371,7 +1408,7 @@ local function UpdateAuraState()
   local ok, res = pcall(ScanAura)
   if not ok then return end
   -- im Kampf keine Aura gefunden: letzten Stand behalten (ausser nach dem Tod)
-  if res and not res.active and InCombatLockdown() and auraState and auraState.active
+  if res and not res.active and not ns.BannTon.Readable("player") and auraState and auraState.active
      and not plain(try(UnitIsDeadOrGhost, "player")) then
     res = nil
   end
@@ -2096,7 +2133,7 @@ local function DrawRow(r, now, warns)
   local s1 = LH.DrawIcon(r.disp, st.disp, LH.cache.disp, LH.cache.disp ~= nil, dispOn, u, st.dispCount)
   local s2 = LH.DrawIcon(r.move, st.move, LH.SPELL.freedom, (LH.cache.freedom or testMode) and true or false, moveOn, u)
   local suffix = { far = T.FAR, cd = T.CD }
-  if s1 then warns[#warns + 1] = { key = u .. ":disp", kind = "disp", unit = u, boss = LH.IsBoss(st.disp), pct = 2, text = T.W_DISP:format(label) .. (suffix[s1] or "") } end
+  if s1 then warns[#warns + 1] = { key = u .. ":disp", kind = "disp", unit = u, d = st.disp, boss = LH.IsBoss(st.disp), pct = 2, text = T.W_DISP:format(label) .. (suffix[s1] or "") } end
   if s2 then warns[#warns + 1] = { key = u .. ":move", kind = "move", boss = LH.IsBoss(st.move), pct = 2, text = T.W_MOVE:format(label) .. (suffix[s2] or "") } end
 end
 
@@ -2200,7 +2237,7 @@ end
 -- Kampf nicht mehr; die Zeilen "LÄUTERN: Name" zeigt dann das Spiel selbst
 -- (Aura-Container, siehe Laeutern.lua). Fuer Personen, bei denen das Addon
 -- den Debuff doch lesen kann, bleibt die normale Warnzeile (keine doppelte).
-local lastDispSoundAt, warnNames = 0, {}
+local warnNames = {}
 local function DrawCombatDispWarns(now, plainW)
   local db, LH = HeilHelferDB, ns.LH
   if not LH.UpdateWarnBoxes then return end
@@ -2232,13 +2269,17 @@ local function DrawCombatDispWarns(now, plainW)
     suppress = suppress, alpha = 0.7 + 0.3 * math.sin(now * 6) })
 end
 
--- Das Spiel zeigt eine Kampf-Warnzeile: Warnton (hoechstens alle 3 Sekunden)
-ns.LH.onWarnShow = function()
-  local db, now = HeilHelferDB, GetTime()
-  if not (db and db.warn and db.sound) then return end
-  if now - lastDispSoundAt < 3 then return end
-  lastDispSoundAt = now
-  PlayWarnSound({ disp = true }, db.soundByType)
+-- Bann-Ton: Das Spiel spielt ihn selbst (siehe Bannton.lua)
+local function BannExtraIDs() return (select(2, ns.LH.DispCandidates())) end
+local function UpdateBannTon()
+  local db, LH = HeilHelferDB, ns.LH
+  local units = {}
+  for _, u in ipairs(LH.WARN_UNITS) do
+    if (u == "player" and db.showSelf) or (u ~= "player" and db.showParty) then units[#units + 1] = u end
+  end
+  -- Bereitschafts-Ton bzw. Raid-Warnung, wie in PlayWarnSound
+  ns.BannTon.Update(db.warn and db.sound and db.lhEnabled and LH.cache.disp ~= nil, (LH.AuraTypes()),
+    db.soundByType and 567409 or 567397, units, BannExtraIDs)
 end
 
 local function Redraw()
@@ -2278,15 +2319,16 @@ local function Redraw()
   pcall(DrawSecretWarns, db.warn and secretW or EMPTY)
   local okW, errW = pcall(DrawCombatDispWarns, now, plainW)
   if not okW and not firstErr then firstErr = errW end
+  okW, errW = pcall(UpdateBannTon)
+  if not okW and not firstErr then firstErr = errW end
 
   -- Warnton nur fuer lesbare Warnungen (bei geheimen weiss das Addon nicht, ob sie zu sehen sind)
   local keys, isNew, kinds = {}, false, {}
   for _, w in ipairs(plainW) do
     keys[w.key] = true
-    if not lastKeys[w.key] then isNew = true; kinds[w.kind or "heal"] = true end
+    -- Bann-Toene spielt das Spiel selbst, wenn sie angemeldet sind (Bannton.lua)
+    if not lastKeys[w.key] and not (w.kind == "disp" and ns.BannTon.Covers(w.unit, w.d)) then isNew = true; kinds[w.kind or "heal"] = true end
   end
-  -- FIX 1.4.13: kein zweiter Ton, wenn die Kampf-Warnzeile ihn gerade gespielt hat
-  if isNew and not kinds.heal and not kinds.move and now - lastDispSoundAt < 1.5 then isNew = false end
   if isNew and db.warn and db.sound then PlayWarnSound(kinds, db.soundByType) end
   lastKeys = keys
 
@@ -2992,8 +3034,8 @@ SlashCmdList.HEILHELFER = function(msg)
     Print("Testbau: 5 (Aura-Container wie HealBot) – Im Kampf: " .. tostring(InCombatLockdown() and true or false))
     if ns.LH.WarnBoxStatus then
       local txt, dg = ns.LH.WarnBoxStatus()
-      Print(("Kampf-Warnzeilen: %s | vom Spiel gezeigt: %d%s%s"):format(txt, dg.shows or 0,
-        dg.last and (" (zuletzt vor %.0f s, %s)"):format(GetTime() - dg.last, tostring(dg.lastUnit)) or "",
+      Print(ns.BannTon.Status())
+      Print(("Kampf-Warnzeilen: %s%s"):format(txt,
         dg.err and (" |cffff5555Fehler: " .. tostring(dg.err) .. "|r") or ""))
     end
     for i, r in ipairs(rows) do
@@ -3076,6 +3118,7 @@ HH:SetScript("OnEvent", function(self, event, ...)
     if event == "UNIT_SPELLCAST_SENT" then
       local tn = plain(select(2, ...))
       sentTarget = type(tn) == "string" and tn or nil
+      self.blessTarget, self.blessID = sentTarget, plain((select(4, ...)))
     elseif event == "UNIT_SPELLCAST_START" then
       pcall(OwnCastStart)
     elseif event ~= "UNIT_SPELLCAST_SUCCEEDED" or not plain(try(UnitCastingInfo, "player")) then
@@ -3083,6 +3126,10 @@ HH:SetScript("OnEvent", function(self, event, ...)
         lastOwn = { unit = myCast.unit, guid = myCast.guid, t = GetTime() }
       end
       myCast = nil
+    end
+    if event == "UNIT_SPELLCAST_SUCCEEDED" and bar and self.blessTarget and InCombatLockdown() then
+      local id = plain((select(3, ...)))
+      if id and id == self.blessID then pcall(ns.NoteOwnBless, self.blessTarget, id) end
     end
     if bar then pcall(Redraw) end
     return

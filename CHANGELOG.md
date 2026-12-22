@@ -1,5 +1,13 @@
 # Paladin Healer (Heil-Helfer) – Changelog
 
+## 1.4.14
+- **Behoben: Kein Warnton beim Läutern im Kampf** (gemeldet von Michael). Die Warnzeile war da, der Ton blieb stumm. Ursache: Der Ton hing an einem Skript auf der Anzeige des Spiels, und solche Skripte lehnt WoW Forever ab. Jetzt nutzt das Addon den Weg, den das Spiel dafür vorsieht: Es meldet schon vor dem Kampf an, bei welchen Debuffs der Ton kommen soll, und das Spiel spielt ihn dann selbst, höchstens alle 3 Sekunden je Debuff und Person.
+- Angemeldet werden die Gifte, Krankheiten und Magie-Debuffs aus den Spieldaten und alle, die das Addon selbst schon gesehen hat. Fehlt einer in den Spieldaten, erscheint nur die Warnzeile ohne Ton.
+- Der Ton gilt für dich und deine Gruppe, im Schlachtzug für deine eigene Gruppe. Kommt jemand erst mitten im Kampf dazu, gibt es für diese Person bis zum Kampfende keinen Ton.
+- **Behoben: Alle Segen-Symbole leuchteten mitten im Kampf auf, obwohl die Segen aktiv waren** (gemeldet von Michael). Das Addon hielt „keine Buffs lesbar“ für „kein Segen da“, wenn das Spiel die Buffs schon kurz vor dem Kampf verschwieg oder jemand zu weit weg war. Jetzt zählt „fehlt“ nur, wenn die Buffs gerade wirklich lesbar sind. Sonst bleibt der letzte sichere Stand stehen.
+- Erneuerst du einen Segen im Kampf, merkt sich das Addon das und meldet ihn nicht mehr als abgelaufen.
+- `/hh container` zeigt jetzt, wie viele Töne angemeldet sind.
+
 ## 1.4.13
 - **Behoben: Keine Warnung „LÄUTERN: Name“ im Kampf** (gemeldet von Michael, mit Video). Außerhalb des Kampfes kam die Warnung bei Gift, im Kampf nicht – obwohl das Läutern-Symbol das Gift zeigte. Ursache: WoW Forever verschweigt dem Addon im Kampf fast alle Debuffs. Auch die Abfrage nach dem Namen (seit 1.4.11) liefert nur Debuffs, die das Spiel nie geheim hält; das Gift der Giftigen Seuchenfledermaus gehört nicht dazu.
 - Jetzt zeigt das Spiel die Warnzeile selbst: Für dich und party1–4 (im Schlachtzug deine eigene Gruppe) liegt an der Warnung ein Aura-Container. Text und Debuff-Symbol (Rahmen in der Farbe der Art) erscheinen nur, wenn das Spiel einen bannbaren Debuff meldet. Kennt das Addon den Debuff selbst, bleibt die normale Warnzeile – nichts doppelt.
