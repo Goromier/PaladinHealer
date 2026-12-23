@@ -1,5 +1,10 @@
 # Paladin Healer (Heil-Helfer) – Changelog
 
+## 1.4.15
+- **Neu: Lautstärke-Regler für den Warnton** (Wunsch von Michael). Im Menü (`/hh`) unter „Warnton“ von 10 bis 100 % in 10er-Schritten. Beim Loslassen hörst du den Ton zur Probe. Der Regler gilt für alle Warntöne des Addons.
+- Bei 100 % bleibt alles wie bisher. Darunter kommt beim Läutern ein eigener Ton: Das Spiel spielt diesen Ton im Kampf selbst ab und kann den Originalton dabei nicht leiser machen. Die anderen Warntöne behalten ihren Klang und werden nur leiser.
+- Änderst du den Regler im Kampf, gilt der neue Wert für das Läutern erst nach dem Kampf.
+
 ## 1.4.14
 - **Behoben: Kein Warnton beim Läutern im Kampf** (gemeldet von Michael). Die Warnzeile war da, der Ton blieb stumm. Ursache: Der Ton hing an einem Skript auf der Anzeige des Spiels, und solche Skripte lehnt WoW Forever ab. Jetzt nutzt das Addon den Weg, den das Spiel dafür vorsieht: Es meldet schon vor dem Kampf an, bei welchen Debuffs der Ton kommen soll, und das Spiel spielt ihn dann selbst, höchstens alle 3 Sekunden je Debuff und Person.
 - Angemeldet werden die Gifte, Krankheiten und Magie-Debuffs aus den Spieldaten und alle, die das Addon selbst schon gesehen hat. Fehlt einer in den Spieldaten, erscheint nur die Warnzeile ohne Ton.
