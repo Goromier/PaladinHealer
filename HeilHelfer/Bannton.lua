@@ -18,6 +18,7 @@ local BUDGET = 300          -- Anmeldungen je Durchlauf, damit nichts ruckelt
 local THROTTLE = 3          -- Sekunden zwischen zwei gleichen Toenen
 local reg = {}              -- [Einheit] = { file = Ton, ids = { [ID] = Nummer oder false } }
 local doneSig, nextAt = nil, 0
+local lastFile = nil
 local diag = { ids = 0, units = 0, ok = 0, refused = 0 }
 
 local function plain(v) return ns.LH.plain(v) end
@@ -97,6 +98,11 @@ function B.Update(on, types, file, units, extra)
     return
   end
   local now = GetTime()
+  -- Regler wird gerade bewegt: kurz warten, statt bei jeder Stufe alles neu anzumelden
+  if file ~= lastFile then
+    if lastFile ~= nil then nextAt = now + 1 end
+    lastFile = file
+  end
   if now < nextAt or InCombatLockdown() or AurasSecret() then return end
 
   local ids, n, sum = WantedIDs(types, extra())
@@ -127,8 +133,9 @@ function B.Update(on, types, file, units, extra)
       if e.ids[id] == nil then
         if left <= 0 then return end
         left = left - 1
-        local ok, handle = pcall(C_UnitAuras.AddAuraSound, trigger, { unitToken = unit, spellID = id,
-          soundFileID = file, outputChannel = "SFX", throttleSeconds = THROTTLE })
+        local info = { unitToken = unit, spellID = id, outputChannel = "SFX", throttleSeconds = THROTTLE }
+        if type(file) == "number" then info.soundFileID = file else info.soundFileName = file end
+        local ok, handle = pcall(C_UnitAuras.AddAuraSound, trigger, info)
         e.ids[id] = (ok and type(plain(handle)) == "number") and handle or false
         if not ok then diag.err = tostring(handle) end
       end
@@ -160,6 +167,87 @@ function B.Covers(unit, d)
     if e.ids[id] and (u == unit or plain(ns.LH.try(UnitIsUnit, u, unit))) then return true end
   end
   return false
+end
+
+------------------------------------------------------------
+-- Lautstaerke des Warntons (10 - 100 %)
+-- Die Toene, die das Addon selbst abspielt, macht das Spiel leiser. Beim
+-- angemeldeten Bann-Ton nimmt es keine Lautstaerke an. Darum liegt dafuer
+-- unter 100 % ein eigener Ton in neun Lautstaerken im Ordner Sounds
+-- (erzeugt mit tools/build-bannton.py im Laeutern-Helfer). ns.TonPfad ist
+-- der Pfad dorthin.
+------------------------------------------------------------
+function B.VolStep(v)
+  v = type(v) == "number" and v or 100
+  return math.max(10, math.min(100, math.floor(v / 10 + 0.5) * 10))
+end
+
+-- Ton-Datei fuer den Bann-Ton: bei 100 % der Originalton des Spiels
+function B.File(vol, original)
+  vol = B.VolStep(vol)
+  if vol >= 100 then return original end
+  return ns.TonPfad .. "Bannton_" .. vol .. ".ogg"
+end
+
+-- Ton jetzt abspielen. kit: SOUNDKIT-Nummer; bann: es ist der Bann-Ton
+function B.Play(kit, vol, bann)
+  vol = B.VolStep(vol)
+  if vol >= 100 then pcall(PlaySound, kit) return end
+  if not bann and C_Sound and C_Sound.PlaySoundWithOptions then
+    local ok, played = pcall(C_Sound.PlaySoundWithOptions, { soundKitID = kit, uiSoundSubType = "SFX", volumeOverride = vol / 100 })
+    if ok and played ~= false then return end
+  end
+  pcall(PlaySoundFile, B.File(vol), "SFX")
+end
+
+-- Schieberegler fuers Menue. get()/set(v): Wert lesen und merken;
+-- test(): Ton zur Probe abspielen
+function B.Slider(parent, x, y, width, label, tip, get, set, test)
+  local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  fs:SetPoint("TOPLEFT", x, y - 5)
+  fs:SetText(label)
+  local s = CreateFrame("Slider", nil, parent)
+  s:SetOrientation("HORIZONTAL")
+  s:SetSize(width, 20)
+  s:SetPoint("TOPLEFT", x + 150, y - 1)
+  s:EnableMouse(true)
+  s:SetHitRectInsets(0, 0, -3, -3)
+  local track = s:CreateTexture(nil, "BACKGROUND")
+  track:SetPoint("LEFT", 0, 0)
+  track:SetPoint("RIGHT", 0, 0)
+  track:SetHeight(6)
+  track:SetColorTexture(0.35, 0.35, 0.4, 0.9)
+  s:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
+  local thumb = s:GetThumbTexture()
+  if thumb then thumb:SetSize(32, 32) end
+  s:SetMinMaxValues(10, 100)
+  s:SetValueStep(10)
+  if s.SetObeyStepOnDrag then s:SetObeyStepOnDrag(true) end
+  local val = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  val:SetPoint("LEFT", s, "RIGHT", 10, 0)
+  local function Show() val:SetText(B.VolStep(get()) .. " %") end
+  s:SetScript("OnValueChanged", function(_, v)
+    v = B.VolStep(v)
+    if v ~= B.VolStep(get()) then set(v) end
+    Show()
+  end)
+  s:SetScript("OnMouseUp", function() test() end)
+  s:EnableMouseWheel(true)
+  s:SetScript("OnMouseWheel", function(self, delta)
+    self:SetValue(B.VolStep(get()) + (delta > 0 and 10 or -10))
+    test()
+  end)
+  s:SetScript("OnShow", function(self) self:SetValue(B.VolStep(get())) Show() end)
+  s:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText(label)
+    GameTooltip:AddLine(tip, 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  s:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  s:SetValue(B.VolStep(get()))
+  Show()
+  return s
 end
 
 -- Fuer die Diagnose im Chat
